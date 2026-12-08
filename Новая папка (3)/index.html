@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEADLOCK GUESSER - Curio Shop</title>
+    <style>
+        /* --- Шрифты и базовые настройки --- */
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Roboto+Condensed:wght@400;700&display=swap');
+
+        :root {
+            --bg-dark: #121110;
+            --paper-bg: #e6d5b8;
+            --paper-dark: #d4c09f;
+            --wood-border: #4a3525;
+            --wood-light: #6d4c33;
+            --accent-gold: #d4af37;
+            --accent-green: #8bc34a;
+            --text-dark: #2c1e12;
+            --text-light: #f4ecd8;
+            --tier-header: #2c2218;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at center, #1f1d1a 0%, #0a0a09 100%);
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: var(--text-dark);
+            font-family: 'Roboto Condensed', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .shop-container {
+            width: 100%; max-width: 1200px; 
+            background-color: rgba(230, 213, 184, 0.95);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            background-image: linear-gradient(rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.2) 1px, transparent 1px);
+            background-size: 20px 20px; border: 12px solid var(--wood-border); border-radius: 8px;
+            box-shadow: 0 0 0 4px #1a120b, 0 20px 50px rgba(0,0,0,0.8), inset 0 0 100px rgba(100, 70, 30, 0.4);
+            padding: 30px; position: relative; overflow: hidden; min-height: 650px;
+        }
+
+        .shop-container::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; box-shadow: inset 0 0 50px rgba(60, 40, 20, 0.6);
+        }
+
+        /* --- Общие стили для кнопок --- */
+        .btn-create { 
+            background: var(--accent-gold); color: var(--text-dark); border: none; padding: 10px 20px; 
+            font-weight: bold; font-family: 'Roboto Condensed', sans-serif; cursor: pointer; 
+            text-transform: uppercase; letter-spacing: 1px; transition: background 0.2s; 
+        }
+        .btn-create:hover { background: #fce08b; }
+        .btn-back { 
+            background: transparent; border: 1px solid var(--wood-border); color: var(--wood-border); 
+            padding: 8px 16px; cursor: pointer; font-weight: bold; text-transform: uppercase; 
+            margin-top: 20px; font-size: 14px;
+        }
+        .btn-back:hover { background: rgba(74, 53, 37, 0.1); }
+
+        /* ========================================= */
+        /* --- ЭКРАН 1: ГЛАВНОЕ МЕНЮ --- */
+        /* ========================================= */
+        #menu-screen { display: block; }
+        .shop-header { text-align: center; margin-bottom: 30px; position: relative; }
+        .shop-header h1 {
+            font-family: 'Playfair Display', serif; font-size: 42px; font-weight: 800;
+            color: #1a120b; text-transform: uppercase; letter-spacing: 2px;
+            border-bottom: 4px solid var(--wood-border); border-top: 4px solid var(--wood-border);
+            display: inline-block; padding: 10px 40px; background: rgba(255, 255, 255, 0.3); box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .shop-header p { font-size: 14px; color: #4a3525; margin-top: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+
+        .tiers-container { display: flex; flex-direction: column; gap: 20px; }
+        .tier-row { display: flex; border: 2px solid var(--wood-border); background: rgba(255, 255, 255, 0.2); }
+        .tier-label {
+            background-color: var(--tier-header); color: var(--text-light); padding: 15px; writing-mode: vertical-rl; transform: rotate(180deg);
+            font-family: 'Playfair Display', serif; font-weight: 800; letter-spacing: 2px; display: flex; align-items: center; justify-content: center;
+            text-transform: uppercase; border-left: 2px solid var(--wood-border); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        .tier-label.price { writing-mode: horizontal-tb; transform: none; font-size: 18px; padding: 10px 20px; border-left: none; border-right: 2px solid var(--wood-border); width: 120px; text-align: center; }
+
+        .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; padding: 15px; flex: 1; }
+        .items-grid.grid-large { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+        .item-card {
+            background-color: #d2be9b; border: 1px solid #a6906f; border-radius: 4px; padding: 10px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; cursor: pointer; transition: all 0.2s ease; position: relative;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.1); text-decoration: none; color: var(--text-dark);
+        }
+        .item-card:hover { background-color: #e8d5b5; border-color: var(--wood-border); transform: translateY(-2px); box-shadow: 2px 5px 10px rgba(0,0,0,0.2); }
+        .item-card.active { background-color: #fdf4df; border: 2px solid var(--accent-gold); box-shadow: 0 0 15px rgba(212, 175, 55, 0.5); }
+
+        .item-icon { font-size: 32px; margin-bottom: 8px; filter: sepia(1) hue-rotate(-20deg) brightness(0.8); }
+        .item-name { font-family: 'Roboto Condensed', sans-serif; font-size: 13px; font-weight: 700; line-height: 1.2; text-transform: uppercase; }
+
+        .daily-challenge-card { grid-column: span 2; flex-direction: row; text-align: left; justify-content: flex-start; padding: 15px; background: #2c2218; color: var(--text-light); border: 2px solid var(--accent-gold); }
+        .daily-challenge-card:hover { background: #3e3024; }
+        .daily-challenge-card .item-icon { font-size: 48px; margin-bottom: 0; margin-right: 15px; filter: sepia(1) hue-rotate(50deg) brightness(1.5); }
+        .daily-challenge-card .daily-info h3 { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--accent-gold); margin-bottom: 5px; }
+        .daily-challenge-card .daily-info p { font-size: 12px; color: #a0a0a0; margin-bottom: 10px; }
+
+        .create-room-section { background: rgba(44, 34, 24, 0.9); padding: 20px; border: 2px solid var(--accent-gold); color: var(--text-light); display: flex; gap: 20px; align-items: flex-end; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+        .form-group label { font-size: 12px; text-transform: uppercase; color: #a0a0a0; }
+        .create-room-section input { background: var(--paper-bg); border: 1px solid var(--wood-border); padding: 10px; color: var(--text-dark); font-family: 'Roboto Condensed', sans-serif; font-weight: 700; outline: none; width: 100%; }
+        .create-room-section input:focus { border-color: var(--accent-gold); }
+
+        /* ========================================= */
+        /* --- ЭКРАН 2: ЛОББИ --- */
+        /* ========================================= */
+        #lobby-screen { display: none; }
+        
+        .lobby-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px dashed var(--wood-border); padding-bottom: 15px; margin-bottom: 25px; }
+        .lobby-title { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 800; text-transform: uppercase; }
+        
+        .lobby-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+        
+        .lobby-panel {
+            background: rgba(255, 255, 255, 0.4); border: 2px solid var(--wood-border);
+            padding: 25px; border-radius: 4px; box-shadow: inset 0 0 20px rgba(74, 53, 37, 0.1);
+        }
+
+        .lobby-panel h2 { font-family: 'Playfair Display', serif; font-size: 36px; margin-bottom: 10px; color: #1a120b; }
+        .lobby-panel .subtitle { font-size: 14px; color: var(--wood-light); margin-bottom: 30px; }
+
+        .settings-row {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;
+            border-top: 1px solid var(--wood-border); border-bottom: 1px solid var(--wood-border);
+            padding: 15px 0; margin-bottom: 30px;
+        }
+        .setting-item { display: flex; flex-direction: column; gap: 5px; }
+        .setting-item label { font-size: 12px; color: var(--wood-light); text-transform: uppercase; font-weight: bold; }
+        .setting-item select, .setting-item input {
+            background: transparent; border: none; border-bottom: 1px solid var(--wood-border);
+            font-family: 'Roboto Condensed', sans-serif; font-size: 18px; font-weight: bold; color: #1a120b;
+            outline: none; cursor: pointer; padding-bottom: 5px;
+        }
+        .setting-item select:hover, .setting-item input:hover { border-bottom: 2px solid var(--wood-border); }
+        .setting-item input[type="number"] { width: 60px; }
+
+        .players-list { display: flex; flex-direction: column; gap: 10px; }
+        .player-slot {
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(74, 53, 37, 0.1); padding: 10px; border-radius: 4px; border: 1px solid var(--wood-border);
+        }
+        .player-avatar { width: 40px; height: 40px; background: var(--accent-gold); color: var(--wood-border); display: flex; justify-content: center; align-items: center; font-size: 20px; border-radius: 4px; }
+        .player-info-lobby { display: flex; flex-direction: column; }
+        .player-info-lobby .name { font-weight: bold; font-size: 16px; }
+        .player-info-lobby .status { font-size: 12px; color: var(--wood-light); }
+        .player-ready { margin-left: auto; color: var(--accent-green); font-weight: bold; font-size: 12px; }
+
+        /* ========================================= */
+        /* --- ЭКРАН 3: ИГРА --- */
+        /* ========================================= */
+        #game-screen { display: none; flex-direction: column; align-items: center; width: 100%; }
+        .game-header { display: flex; justify-content: space-between; width: 100%; margin-bottom: 20px; font-size: 16px; font-weight: bold; border-bottom: 2px dashed var(--wood-border); padding-bottom: 10px; }
+        .player-info span { color: var(--wood-border); }
+
+        .game-area { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; max-width: 900px; }
+
+        .image-container {
+            width: 300px; height: 300px; border: 4px solid var(--wood-border); border-radius: 8px;
+            overflow: hidden; background-color: #0f0f1a; box-shadow: 0 10px 20px rgba(0,0,0,0.5); position: relative;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+            #hero-image { 
+            width: 100%; height: 100%; 
+            /* Меняем contain на cover, чтобы картинка заполняла весь контейнер */
+            object-fit: cover; 
+            transition: all 0.5s ease; 
+            transform: scale(1); 
+            object-position: center center; 
+        }
+
+        /* --- Стили для диалога --- */
+        #quote-container {
+            display: none; 
+            width: 100%; 
+            height: 300px; 
+            background: #1a1a1a; 
+            color: var(--text-light); 
+            flex-direction: column; 
+            justify-content: flex-start; 
+            padding: 20px; 
+            gap: 15px;
+            border: 4px solid var(--wood-border);
+            border-radius: 8px;
+            overflow-y: auto;
+        }
+
+        .dialog-bubble {
+            max-width: 80%;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-family: 'Playfair Display', serif;
+            font-size: 16px;
+            line-height: 1.4;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .dialog-bubble.left {
+            align-self: flex-start;
+            background: #2a2a2a;
+            border-left: 3px solid var(--accent-gold);
+            text-align: left;
+        }
+
+        .dialog-bubble.right {
+            align-self: flex-end;
+            background: #3a3a3a;
+            border-right: 3px solid var(--accent-green);
+            text-align: right;
+        }
+
+        .dialog-author {
+            font-size: 12px;
+            color: #888;
+            margin-top: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-box { min-height: 30px; font-size: 20px; font-weight: bold; text-align: center; margin-top: 10px; font-family: 'Playfair Display', serif; }
+        .success { color: #2e7d32; }
+        .error { color: #c62828; }
+
+        .hero-selector {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 8px; width: 100%; margin-top: 10px; padding: 10px;
+            background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid var(--wood-border);
+        }
+        .hero-btn {
+            background: #1a1a1a; border: 2px solid #333; border-radius: 4px; padding: 0;
+            aspect-ratio: 2/3; cursor: pointer; position: relative; overflow: hidden;
+            transition: all 0.2s ease; box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+        }
+        .hero-btn img {
+            width: 100%; height: 100%; object-fit: cover; transition: filter 0.3s, transform 0.3s;
+            filter: grayscale(80%) brightness(0.4) contrast(1.2); transform: scale(1.05);
+        }
+        .hero-btn:hover { border-color: var(--accent-gold); z-index: 2; }
+        .hero-btn:hover img { filter: grayscale(0%) brightness(1.1); transform: scale(1); }
+        .hero-btn::after {
+            content: attr(data-name); position: absolute; bottom: 0; left: 0; right: 0;
+            background: rgba(0,0,0,0.85); color: var(--accent-gold); font-size: 10px;
+            text-align: center; padding: 2px 0; opacity: 0; transition: opacity 0.2s;
+            pointer-events: none; font-weight: bold; text-transform: uppercase;
+        }
+        .hero-btn:hover::after { opacity: 1; }
+        .hero-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+        .hero-btn:disabled:hover { border-color: #333; }
+
+        @media (max-width: 900px) {
+            .tier-row { flex-direction: column; }
+            .tier-label.price { width: 100%; border-right: none; border-bottom: 2px solid var(--wood-border); }
+            .tier-label:not(.price) { writing-mode: horizontal-tb; transform: none; border-left: none; border-bottom: 2px solid var(--wood-border); }
+            .create-room-section { flex-direction: column; align-items: stretch; }
+            .lobby-grid { grid-template-columns: 1fr; }
+            .settings-row { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Скрытый SVG-фильтр для эффекта пикселизации -->
+    <svg style="display: none;">
+        <defs>
+            <filter id="pixelate" x="0" y="0">
+                <feFlood x="0" y="0" width="1" height="1"/>
+                <feComposite width="25" height="25" id="pixel-composite"/>
+                <feTile result="a"/>
+                <feComposite in="SourceGraphic" in2="a" operator="in"/>
+                <feMorphology operator="dilate" radius="1"/>
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="shop-container">
+        
+        <!-- ========================================= -->
+        <!-- ЭКРАН 1: ГЛАВНОЕ МЕНЮ -->
+        <!-- ========================================= -->
+        <div id="menu-screen">
+            <header class="shop-header">
+                <h1>Deadlock Guesser</h1>
+                <p>Artillery Bought and Sold</p>
+            </header>
+
+            <div class="tiers-container">
+                <div class="tier-row">
+                    <div class="tier-label price">TIER 1<br>Меню</div>
+                    <div class="items-grid grid-large">
+                        <div class="item-card daily-challenge-card">
+                            <div class="item-icon">🗓️</div>
+                            <div class="daily-info">
+                                <h3>Загадка дня</h3>
+                                <p>Один герой для всех. 6 попыток.</p>
+                                <button class="btn-create" style="padding: 5px 10px; font-size: 12px;" onclick="alert('В разработке!')">Играть &rarr;</button>
+                            </div>
+                        </div>
+                        <div class="item-card" id="mode-single" onclick="selectMode('single')">
+                            <div class="item-icon">👤</div>
+                            <div class="item-name">Одиночная<br>игра</div>
+                        </div>
+                        <div class="item-card" onclick="alert('PvP режим в разработке!')">
+                            <div class="item-icon">➕</div>
+                            <div class="item-name">Создать<br>комнату</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tier-row">
+                    <div class="tier-label">TIER 2<br>Категории</div>
+                    <div class="items-grid">
+                        <div class="item-card active" id="cat-heroes">
+                            <div class="item-icon">🦸</div>
+                            <div class="item-name">Герои</div>
+                        </div>
+                        <div class="item-card" onclick="alert('Скоро!')"><div class="item-icon">🔫</div><div class="item-name">Оружие</div></div>
+                        <div class="item-card" onclick="alert('Скоро!')"><div class="item-icon">⚙️</div><div class="item-name">Предметы</div></div>
+                    </div>
+                </div>
+
+                <div class="tier-row">
+                    <div class="tier-label">TIER 3<br>Настройки</div>
+                    <div style="padding: 20px; flex: 1; display: flex; flex-direction: column;">
+                        <div class="create-room-section">
+                            <div class="form-group">
+                                <label>Никнейм</label>
+                                <input type="text" id="username-input" placeholder="Твое имя">
+                            </div>
+                            <div class="form-group">
+                                <label>Режим</label>
+                                <input type="text" id="mode-display" value="Не выбран" disabled style="background: #d2be9b; cursor: not-allowed;">
+                            </div>
+                            <button class="btn-create" id="start-game-btn" onclick="goToLobby()">Перейти в лобби &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================= -->
+        <!-- ЭКРАН 2: ЛОББИ -->
+        <!-- ========================================= -->
+        <div id="lobby-screen">
+            <div class="lobby-header">
+                <div class="lobby-title">Одиночная игра <span style="font-size: 16px; color: var(--wood-light); margin-left: 10px;">#SINGLE</span></div>
+                <button class="btn-back" style="margin-top: 0;" onclick="backToMenu()">Выйти</button>
+            </div>
+
+            <div class="lobby-grid">
+                <div class="lobby-panel">
+                    <h2>Герои</h2>
+                    <p class="subtitle">Настрой раунды и нажми «Начать матч».</p>
+
+                    <div class="settings-row">
+                        <div class="setting-item" style="grid-column: span 2;">
+                            <label>Как угадываем</label>
+                            <select id="setting-gamemode">
+                                <option value="splash">По сплеш-арту (фрагмент)</option>
+                                <option value="pixels">По пикселям (пикселизация)</option>
+                                <option value="quotes">По диалогам</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <label>Раундов</label>
+                            <input type="number" id="setting-rounds" value="10" min="1" max="20">
+                        </div>
+                        <div class="setting-item">
+                            <label>Попыток</label>
+                            <input type="number" id="setting-attempts" value="6" min="1" max="10">
+                        </div>
+                    </div>
+
+                    <button class="btn-create" style="width: 200px; height: 50px; font-size: 16px;" onclick="startMatch()">Начать матч</button>
+                </div>
+
+                <div class="lobby-panel" style="background: transparent; border: none; box-shadow: none; padding: 0;">
+                    <div class="lobby-panel" style="padding: 20px;">
+                        <h2 style="font-size: 24px; margin-bottom: 20px;">Участники</h2>
+                        <div class="players-list">
+                            <div class="player-slot">
+                                <div class="player-avatar">★</div>
+                                <div class="player-info-lobby">
+                                    <span class="name" id="lobby-username">Игрок</span>
+                                    <span class="status">Ведущий · Ты</span>
+                                </div>
+                                <div class="player-ready">Ждёт</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================= -->
+        <!-- ЭКРАН 3: ИГРА -->
+        <!-- ========================================= -->
+        <div id="game-screen">
+            <div class="game-header">
+                <div class="player-info">Игрок: <span id="display-nickname">Гость</span></div>
+                <div class="player-info">Раунд: <span id="round-info">1 / 10</span></div>
+                <div class="player-info">Попытки: <span id="attempts-info">0 / 6</span></div>
+            </div>
+
+            <div class="game-area">
+                <div class="image-container" id="visual-container">
+                    <img id="hero-image" src="" alt="Герой">
+                    
+                    <!-- Контейнер для диалога -->
+                    <div id="quote-container">
+                        <div class="dialog-bubble left">
+                            <div class="dialog-text" id="dialog-text-1">...</div>
+                            <div class="dialog-author" id="dialog-author-1">— Неизвестный 1</div>
+                        </div>
+                        <div class="dialog-bubble right">
+                            <div class="dialog-text" id="dialog-text-2">...</div>
+                            <div class="dialog-author" id="dialog-author-2">— Неизвестный 2</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="message-box" id="game-message"></div>
+
+                <div class="hero-selector" id="hero-selector">
+                    <!-- Сюда загружаются карточки -->
+                </div>
+
+                <button class="btn-back" onclick="backToLobby()">&larr; Вернуться в лобби</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+    const TEST_MODE = true; 
+
+    const HEROES_DB = [
+        { id: "artist", name: "The Artist", imageCard: "images/hero_artist_card.webp", imageFull: "images/hero_artist_card.webp" },
+        { id: "astro", name: "Astro", imageCard: "images/hero_astro_card.webp", imageFull: "images/hero_astro_card.webp" },
+        { id: "atlas", name: "Abrams", imageCard: "images/hero_atlas_card.webp", imageFull: "heroes/abrams.png" }, 
+        { id: "baba", name: "Baba", imageCard: "images/hero_baba_card.webp", imageFull: "images/hero_baba_card.webp" },
+        { id: "bebop", name: "Bebop", imageCard: "images/hero_bebop_card.webp", imageFull: "images/hero_bebop_card.webp" },
+        { id: "bookworm", name: "Paige", imageCard: "images/hero_bookworm_card.webp", imageFull: "images/hero_bookworm_card.webp" }, 
+        { id: "chessmaster", name: "The Chessmaster", imageCard: "images/hero_chessmaster_card.webp", imageFull: "images/hero_chessmaster_card.webp" },
+        { id: "chrono", name: "Paradox", imageCard: "images/hero_chrono_card.webp", imageFull: "images/hero_chrono_card.webp" }, 
+        { id: "deadpack", name: "Deadman Danny", imageCard: "images/hero_deadpack_card.webp", imageFull: "images/hero_deadpack_card.webp" },
+        { id: "doorman", name: "The Doorman", imageCard: "images/hero_doorman_card.webp", imageFull: "images/hero_doorman_card.webp" },
+        { id: "drifter", name: "Drifter", imageCard: "images/hero_drifter_card.webp", imageFull: "images/hero_drifter_card.webp" },
+        { id: "dynamo", name: "Dynamo", imageCard: "images/hero_dynamo_card.webp", imageFull: "images/hero_dynamo_card.webp" },
+        { id: "familiar", name: "Rem", imageCard: "images/hero_familiar_card.webp", imageFull: "images/hero_familiar_card.webp" }, 
+        { id: "fencer", name: "Apollo", imageCard: "images/hero_fencer_card.webp", imageFull: "heroes/apollo.png" }, 
+        { id: "forge", name: "Forge", imageCard: "images/hero_forge_card.webp", imageFull: "images/hero_forge_card.webp" },
+        { id: "frank", name: "Victor", imageCard: "images/hero_frank_card.webp", imageFull: "images/hero_frank_card.webp" }, 
+        { id: "ghost", name: "Ghost", imageCard: "images/hero_ghost_card.webp", imageFull: "images/hero_ghost_card.webp" },
+        { id: "gigawatt", name: "Seven", imageCard: "images/hero_gigawatt_card.webp", imageFull: "images/hero_gigawatt_card.webp" }, 
+        { id: "haze", name: "Haze", imageCard: "images/hero_haze_card.webp", imageFull: "images/hero_haze_card.webp" },
+        { id: "hornet", name: "Vindicta", imageCard: "images/hero_hornet_card.webp", imageFull: "images/hero_hornet_card.webp" }, 
+        { id: "inferno", name: "Infernus", imageCard: "images/hero_inferno_card.webp", imageFull: "images/hero_inferno_card.webp" },
+        { id: "kelvin", name: "Kelvin", imageCard: "images/hero_kelvin_card.webp", imageFull: "images/hero_kelvin_card.webp" },
+        { id: "krill", name: "Mo & Krill", imageCard: "images/hero_krill_card.webp", imageFull: "images/hero_krill_card.webp" },
+        { id: "lash", name: "Lash", imageCard: "images/hero_lash_card.webp", imageFull: "images/hero_lash_card.webp" },
+        { id: "magician", name: "Sinclair", imageCard: "images/hero_magician_card.webp", imageFull: "images/hero_magician_card.webp" }, 
+        { id: "mirage", name: "Mirage", imageCard: "images/hero_mirage_card.webp", imageFull: "images/hero_mirage_card.webp" },
+        { id: "nano", name: "Pocket", imageCard: "images/hero_nano_card.webp", imageFull: "images/hero_nano_card.webp" }, 
+        { id: "necro", name: "Graves", imageCard: "images/hero_necro_card.webp", imageFull: "images/hero_necro_card.webp" }, 
+        { id: "nurse", name: "Nurse Harrow", imageCard: "images/hero_nurse_card.webp", imageFull: "images/hero_nurse_card.webp" },
+        { id: "orion", name: "Grey Talon", imageCard: "images/hero_orion_card.webp", imageFull: "images/hero_orion_card.webp" }, 
+        { id: "priest", name: "Venator", imageCard: "images/hero_priest_card.webp", imageFull: "images/hero_priest_card.webp" },
+        { id: "punkgoat", name: "Punkgoat", imageCard: "images/hero_punkgoat_card.webp", imageFull: "images/hero_punkgoat_card.webp" },
+        { id: "ratking", name: "Rat King", imageCard: "images/hero_ratking_card.webp", imageFull: "images/hero_ratking_card.webp" },
+        { id: "shiv", name: "Shiv", imageCard: "images/hero_shiv_card.webp", imageFull: "images/hero_shiv_card.webp" },
+        { id: "synth", name: "Pocket (Synth)", imageCard: "images/hero_synth_card.webp", imageFull: "images/hero_synth_card.webp" }, 
+        { id: "tenqu", name: "Tenqu", imageCard: "images/hero_tenqu_card.webp", imageFull: "images/hero_tenqu_card.webp" },
+        { id: "unicorn", name: "Unicorn", imageCard: "images/hero_unicorn_card.webp", imageFull: "images/hero_unicorn_card.webp" },
+        { id: "vampirebat", name: "Mina", imageCard: "images/hero_vampirebat_card.webp", imageFull: "images/hero_vampirebat_card.webp" },
+        { id: "viper", name: "Vyper", imageCard: "images/hero_viper_card.webp", imageFull: "images/hero_viper_card.webp" },
+        { id: "viscous", name: "Viscous", imageCard: "images/hero_viscous_card.webp", imageFull: "images/hero_viscous_card.webp" },
+        { id: "warden", name: "Warden", imageCard: "images/hero_warden_card.webp", imageFull: "images/hero_warden_card.webp" },
+        { id: "werewolf", name: "Werewolf", imageCard: "images/hero_werewolf_card.webp", imageFull: "images/hero_werewolf_card.webp" },
+        { id: "wraith", name: "Wraith", imageCard: "images/hero_wraith_card.webp", imageFull: "images/hero_wraith_card.webp" },
+        { id: "yamato", name: "Yamato", imageCard: "images/hero_yamato_card.webp", imageFull: "images/hero_yamato_card.webp" }
+    ];
+
+    const DIALOGUES_DB = [
+        { hero1: "atlas", text1: "Я слышал, ты разбираешься в темных делах. Мне нужно найти одну книгу.", hero2: "magician", text2: "Книгу? Или то, что в ней спрятано, детектив? Мои услуги стоят недешево." },
+        { hero1: "haze", text1: "Ты видел, куда он побежал?", hero2: "hornet", text2: "С небес все кажутся одинаково маленькими. Но он направился в переулок." }
+    ];
+
+    // --- Состояние игры ---
+    let allHeroes = TEST_MODE ? HEROES_DB.filter(h => h.imageFull !== h.imageCard) : [...HEROES_DB];
+    let availableHeroes = []; 
+    let targetHero = null; 
+    let currentDialogue = null;
+    let guessedHero1 = false;
+    let guessedHero2 = false;
+    
+    let currentGameMode = 'splash';
+    let maxRounds = 10;
+    let maxAttempts = 6;
+    let currentRound = 1;
+    let score = 0;
+
+    let attempts = 0;
+    let gameOver = false;
+    
+    let currentZoom = 1.0; 
+    let currentBlur = 20; 
+    let focusX = 0; 
+    let focusY = 0;
+
+    // --- DOM Элементы ---
+    const menuScreen = document.getElementById('menu-screen');
+    const lobbyScreen = document.getElementById('lobby-screen');
+    const gameScreen = document.getElementById('game-screen');
+    
+    const usernameInput = document.getElementById('username-input');
+    const modeDisplay = document.getElementById('mode-display');
+    const modeSingleCard = document.getElementById('mode-single');
+    
+    const lobbyUsername = document.getElementById('lobby-username');
+    const displayNickname = document.getElementById('display-nickname');
+    const roundInfo = document.getElementById('round-info');
+    const attemptsInfo = document.getElementById('attempts-info');
+    
+    const imageEl = document.getElementById('hero-image');
+    const quoteContainer = document.getElementById('quote-container');
+    
+    const dialogText1 = document.getElementById('dialog-text-1');
+    const dialogAuthor1 = document.getElementById('dialog-author-1');
+    const dialogText2 = document.getElementById('dialog-text-2');
+    const dialogAuthor2 = document.getElementById('dialog-author-2');
+    
+    const gameMessage = document.getElementById('game-message');
+    const heroSelector = document.getElementById('hero-selector');
+
+    // --- Логика ---
+    function selectMode(mode) {
+        modeDisplay.value = "Одиночная игра";
+        modeSingleCard.classList.add('active');
+        document.getElementById('start-game-btn').textContent = "Перейти в лобби →";
+    }
+
+    function goToLobby() {
+        if (modeDisplay.value !== "Одиночная игра") {
+            alert("Сначала выберите 'Одиночная игра' в TIER 1!");
+            return;
+        }
+        const username = usernameInput.value.trim() || 'Аноним';
+        localStorage.setItem('dl_guesser_username', username);
+        lobbyUsername.textContent = username;
+        displayNickname.textContent = username;
+        menuScreen.style.display = 'none';
+        lobbyScreen.style.display = 'block';
+    }
+
+    function backToMenu() {
+        lobbyScreen.style.display = 'none';
+        menuScreen.style.display = 'block';
+    }
+
+    function startMatch() {
+        currentGameMode = document.getElementById('setting-gamemode').value;
+        maxRounds = parseInt(document.getElementById('setting-rounds').value) || 10;
+        maxAttempts = parseInt(document.getElementById('setting-attempts').value) || 6;
+        currentRound = 1;
+        score = 0;
+        availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
+        lobbyScreen.style.display = 'none';
+        gameScreen.style.display = 'flex';
+        initGame();
+    }
+
+    function backToLobby() {
+        gameScreen.style.display = 'none';
+        lobbyScreen.style.display = 'block';
+    }
+
+    function initGame() {
+        renderHeroSelector();
+        startNewRound();
+    }
+
+    function renderHeroSelector() {
+        heroSelector.innerHTML = ''; 
+        const shuffledHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
+        shuffledHeroes.forEach(hero => {
+            const btn = document.createElement('button');
+            btn.className = 'hero-btn';
+            btn.dataset.name = hero.name;
+            btn.dataset.id = hero.id;
+            btn.onclick = () => handleGuess(hero);
+            const img = document.createElement('img');
+            img.src = hero.imageCard;
+            btn.appendChild(img);
+            heroSelector.appendChild(btn);
+        });
+    }
+
+    function startNewRound() {
+        if (currentRound > maxRounds) { endGame(); return; }
+        if (availableHeroes.length === 0) { availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5); }
+        targetHero = availableHeroes.pop();
+
+        gameOver = false;
+        attempts = 0;
+        guessedHero1 = false;
+        guessedHero2 = false;
+
+        roundInfo.textContent = `${currentRound} / ${maxRounds}`;
+        attemptsInfo.textContent = `0 / ${maxAttempts}`;
+        gameMessage.textContent = '';
+        gameMessage.className = '';
+
+        imageEl.style.transition = 'none';
+        imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+        imageEl.style.filter = 'none';
+        imageEl.style.imageRendering = 'auto';
+
+        if (currentGameMode === 'splash') {
+            imageEl.style.display = 'block';
+            quoteContainer.style.display = 'none';
+            
+            currentZoom = 10.0; // Увеличили до 10
+            
+            // Теперь смещение работает и по вертикали, так как object-fit: cover
+            focusX = Math.floor(Math.random() * 40) - 20; 
+            focusY = Math.floor(Math.random() * 40) - 20;
+            
+            imageEl.src = targetHero.imageFull;
+            imageEl.style.objectPosition = 'center center';
+
+            setTimeout(() => {
+                imageEl.style.transition = 'all 0.5s ease'; 
+                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+            }, 50);
+
+        } else if (currentGameMode === 'pixels') {
+            imageEl.style.display = 'block';
+            quoteContainer.style.display = 'none';
+            
+            currentZoom = 2.5; 
+            currentBlur = 30; // Начинаем с сильного размытия
+            
+            focusX = Math.floor(Math.random() * 40) - 20;
+            focusY = Math.floor(Math.random() * 40) - 20;
+            
+            imageEl.src = targetHero.imageFull;
+            imageEl.style.objectPosition = 'center center';
+            
+            applyPixelation(currentBlur);
+
+            setTimeout(() => {
+                imageEl.style.transition = 'all 0.5s ease';
+                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+            }, 50);
+
+        } else if (currentGameMode === 'quotes') {
+            imageEl.style.display = 'none';
+            quoteContainer.style.display = 'flex';
+            currentDialogue = DIALOGUES_DB[Math.floor(Math.random() * DIALOGUES_DB.length)];
+            dialogAuthor1.textContent = `— Неизвестный 1`;
+            dialogAuthor1.style.color = '#888';
+            dialogAuthor2.textContent = `— Неизвестный 2`;
+            dialogAuthor2.style.color = '#888';
+            dialogText1.textContent = `"${currentDialogue.text1}"`;
+            dialogText2.textContent = `"${currentDialogue.text2}"`;
+        }
+
+        document.querySelectorAll('.hero-btn').forEach(btn => {
+            btn.disabled = false;
+            btn.style.borderColor = '#333';
+            btn.style.opacity = '1';
+        });
+    }
+
+    function applyPixelation(blurValue) {
+        imageEl.style.filter = `blur(${blurValue}px) contrast(2)`;
+        imageEl.style.imageRendering = 'pixelated';
+    }
+
+    function handleGuess(guessedHero) {
+        if (gameOver) return;
+
+        if (currentGameMode === 'quotes') {
+            // ... (логика диалогов без изменений) ...
+            if (guessedHero.id === currentDialogue.hero1 && !guessedHero1) {
+                guessedHero1 = true;
+                dialogAuthor1.textContent = `— ${guessedHero.name}`;
+                dialogAuthor1.style.color = 'var(--accent-gold)';
+                const btn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
+                if(btn) { btn.style.borderColor = 'var(--accent-green)'; btn.disabled = true; }
+                checkDialogueWin();
+                return;
+            } else if (guessedHero.id === currentDialogue.hero2 && !guessedHero2) {
+                guessedHero2 = true;
+                dialogAuthor2.textContent = `— ${guessedHero.name}`;
+                dialogAuthor2.style.color = 'var(--accent-gold)';
+                const btn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
+                if(btn) { btn.style.borderColor = 'var(--accent-green)'; btn.disabled = true; }
+                checkDialogueWin();
+                return;
+            } else if (guessedHero.id === currentDialogue.hero1 || guessedHero.id === currentDialogue.hero2) {
+                return;
+            }
+            
+            attempts++;
+            attemptsInfo.textContent = `${attempts} / ${maxAttempts}`;
+            const wrongBtn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
+            if(wrongBtn) { wrongBtn.style.borderColor = '#c62828'; wrongBtn.disabled = true; }
+            gameMessage.textContent = `Неверно, это не ${guessedHero.name}.`;
+            gameMessage.className = 'error';
+            if (attempts >= maxAttempts) {
+                gameOver = true;
+                dialogAuthor1.textContent = `— ${allHeroes.find(h => h.id === currentDialogue.hero1).name}`;
+                dialogAuthor1.style.color = 'var(--accent-gold)';
+                dialogAuthor2.textContent = `— ${allHeroes.find(h => h.id === currentDialogue.hero2).name}`;
+                dialogAuthor2.style.color = 'var(--accent-gold)';
+                gameMessage.textContent = `Попытки кончились!`;
+                document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+                setTimeout(() => { currentRound++; startNewRound(); }, 3000);
+            }
+            return;
+        }
+
+        // Победа
+        if (guessedHero.id === targetHero.id) {
+            gameOver = true;
+            score++;
+            imageEl.style.transition = 'all 0.5s ease';
+            imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+            imageEl.style.filter = 'none';
+            imageEl.style.imageRendering = 'auto'; 
+            gameMessage.textContent = `Правильно! Это ${targetHero.name}!`;
+            gameMessage.className = 'success';
+            document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+            setTimeout(() => { currentRound++; startNewRound(); }, 2500);
+            return;
+        }
+
+        // Ошибка
+        attempts++;
+        attemptsInfo.textContent = `${attempts} / ${maxAttempts}`;
+        const wrongBtn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
+        if(wrongBtn) { wrongBtn.style.borderColor = '#c62828'; wrongBtn.disabled = true; }
+
+        gameMessage.textContent = `Неверно, это не ${guessedHero.name}.`;
+        gameMessage.className = 'error';
+
+        if (attempts >= maxAttempts) {
+            gameOver = true;
+            imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+            imageEl.style.filter = 'none';
+            imageEl.style.imageRendering = 'auto';
+            gameMessage.textContent = `Попытки кончились! Это был ${targetHero.name}.`;
+            gameMessage.className = 'error';
+            document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+            setTimeout(() => { currentRound++; startNewRound(); }, 3000);
+        } else {
+            if (currentGameMode === 'splash') {
+                // Более заметное отдаление
+                currentZoom = Math.max(1, currentZoom - (9.0 / maxAttempts)); 
+                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+            } else if (currentGameMode === 'pixels') {
+                // Пиксели уменьшаются (blur падает), и зум отдаляется
+                currentBlur = Math.max(2, currentBlur - (28 / maxAttempts));
+                currentZoom = Math.max(1, currentZoom - (1.5 / maxAttempts));
+                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                applyPixelation(currentBlur);
+            }
+        }
+    }
+    
+    function checkDialogueWin() {
+        if (guessedHero1 && guessedHero2) {
+            gameOver = true;
+            score++;
+            gameMessage.textContent = `Правильно! Диалог между ${allHeroes.find(h => h.id === currentDialogue.hero1).name} и ${allHeroes.find(h => h.id === currentDialogue.hero2).name}!`;
+            gameMessage.className = 'success';
+            document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+            setTimeout(() => { currentRound++; startNewRound(); }, 3000);
+        } else {
+            gameMessage.textContent = `Один из них угадан! Кто второй?`;
+            gameMessage.className = 'success';
+        }
+    }
+
+    function endGame() {
+        gameMessage.textContent = `Матч завершен! Вы угадали ${score} из ${maxRounds} раундов.`;
+        gameMessage.className = 'success';
+        imageEl.style.display = 'none';
+        quoteContainer.style.display = 'none';
+        heroSelector.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px;">Игра окончена. Возвращайтесь в лобби!</div>';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const savedName = localStorage.getItem('dl_guesser_username');
+        if (savedName) usernameInput.value = savedName;
+    });
+</script>
+</body>
+</html>
