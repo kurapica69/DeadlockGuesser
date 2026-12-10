@@ -3,818 +3,1624 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DEADLOCK GUESSER - Curio Shop</title>
+    <title>DEADLOCK GUESSER</title>
     <style>
-        /* --- Шрифты и базовые настройки --- */
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Roboto+Condensed:wght@400;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Roboto+Condensed:wght@400;700&display=swap');
 
         :root {
             --bg-dark: #121110;
             --paper-bg: #e6d5b8;
-            --paper-dark: #d4c09f;
             --wood-border: #4a3525;
-            --wood-light: #6d4c33;
             --accent-gold: #d4af37;
             --accent-green: #8bc34a;
             --text-dark: #2c1e12;
             --text-light: #f4ecd8;
-            --tier-header: #2c2218;
+            --danger-red: #c62828;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
             background-color: var(--bg-dark);
-            background-image: radial-gradient(circle at center, #1f1d1a 0%, #0a0a09 100%);
+            background-image: linear-gradient(rgba(18, 17, 16, 0.4), rgba(18, 17, 16, 0.9)), url('images/splash_bg.png');
             background-size: cover;
             background-position: center;
             background-attachment: fixed;
-            color: var(--text-dark);
-            font-family: 'Roboto Condensed', sans-serif;
+            color: var(--text-light);
+            font-family: 'Oswald', 'Roboto Condensed', sans-serif;
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
             padding: 20px;
+            overflow-x: hidden;
         }
 
+        #splash-screen {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #121110; background-image: url('images/splash_bg.png');
+            background-size: cover; background-position: center;
+            z-index: 9999; display: flex; justify-content: center; align-items: center;
+            transition: opacity 1s ease, visibility 1s ease; cursor: pointer;
+        }
+        #splash-screen.hidden { opacity: 0; visibility: hidden; }
+
+        #menu-screen {
+            display: flex; flex-direction: column; align-items: center;
+            width: 100%; max-width: 1400px; gap: 40px; animation: fadeIn 1s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .menu-title {
+            font-size: 48px; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 2px; color: #a0a0a0; text-shadow: 0 4px 10px rgba(0,0,0,0.8); margin-top: 20px;
+        }
+
+        .modes-grid {
+            display: flex; justify-content: center; align-items: center;
+            gap: 30px; width: 100%; flex-wrap: wrap;
+        }
+
+        .mode-card {
+            position: relative; width: 300px; height: 450px;
+            background: #222; border: 4px solid #333; border-radius: 8px;
+            cursor: pointer; transition: all 0.3s ease; box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+            overflow: visible; z-index: 1;
+        }
+
+        .mode-card img {
+            width: 100%; height: 100%; object-fit: cover;
+            border-radius: 4px; transition: filter 0.3s; filter: grayscale(30%) brightness(0.7);
+        }
+
+        .mode-glow {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 8px;
+            opacity: 0; z-index: -1; background: var(--accent-green); filter: blur(25px); transition: all 0.3s ease;
+        }
+
+        .mode-card:hover { border-color: var(--accent-gold); z-index: 10; animation: shake 1.5s ease-in-out infinite alternate; }
+        .mode-card:hover img { filter: grayscale(0%) brightness(1.1); }
+        .mode-card:hover .mode-glow { opacity: 1; box-shadow: 0 0 30px 10px rgba(139, 195, 74, 0.8); transform: scale(1.05); }
+
+        @keyframes shake { 0% { transform: rotate(-2deg) scale(1.05); } 100% { transform: rotate(2deg) scale(1.05); } }
+
+        .mode-name {
+            position: absolute; bottom: 20px; left: -10px; right: -10px;
+            background: #111; color: white; font-size: 20px; font-weight: 700;
+            text-transform: uppercase; text-align: center; padding: 15px 0;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.8); z-index: 5; transition: all 0.3s ease;
+        }
+        .mode-card:hover .mode-name { background: var(--accent-gold); color: var(--text-dark); }
+
+        .bottom-panel {
+            display: flex; width: 100%; max-width: 1000px;
+            background: rgba(30, 30, 30, 0.9); border: 2px solid #444;
+            border-radius: 8px; padding: 20px; gap: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .nickname-block { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+        .nickname-block label { font-size: 14px; color: #aaa; text-transform: uppercase; font-weight: 600; }
+        .nickname-block input {
+            background: #1a1a1a; border: 1px solid #333; color: var(--accent-gold);
+            font-family: 'Oswald', sans-serif; font-size: 24px; font-weight: 700;
+            padding: 10px 15px; border-radius: 4px; outline: none;
+        }
+        .nickname-block input:focus { border-color: var(--accent-gold); }
+
+        .daily-block {
+            flex: 1; display: flex; align-items: center; justify-content: space-between;
+            background: #1a1a1a; border: 1px solid #333; border-radius: 4px;
+            padding: 10px 20px; cursor: pointer; transition: all 0.2s;
+        }
+        .daily-block:hover { border-color: var(--accent-green); background: #222; }
+        .daily-info-text h4 { font-size: 18px; color: white; margin-bottom: 5px; }
+        .daily-info-text p { font-size: 12px; color: #888; }
+        .daily-btn {
+            background: var(--accent-green); color: #000; font-weight: 700;
+            padding: 8px 16px; border-radius: 4px; font-size: 14px; text-transform: uppercase;
+            transition: background 0.2s;
+        }
+        .daily-block:hover .daily-btn { background: #9ee65e; }
+
         .shop-container {
-            width: 100%; max-width: 1200px; 
+            display: none; width: 100%; max-width: 1200px; 
             background-color: rgba(230, 213, 184, 0.95);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
             background-image: linear-gradient(rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.2) 1px, transparent 1px);
             background-size: 20px 20px; border: 12px solid var(--wood-border); border-radius: 8px;
             box-shadow: 0 0 0 4px #1a120b, 0 20px 50px rgba(0,0,0,0.8), inset 0 0 100px rgba(100, 70, 30, 0.4);
-            padding: 30px; position: relative; overflow: hidden; min-height: 650px;
+            padding: 30px; position: relative; overflow: hidden; min-height: 650px; color: var(--text-dark);
         }
 
-        .shop-container::before {
-            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; box-shadow: inset 0 0 50px rgba(60, 40, 20, 0.6);
-        }
-
-        /* --- Общие стили для кнопок --- */
-        .btn-create { 
-            background: var(--accent-gold); color: var(--text-dark); border: none; padding: 10px 20px; 
-            font-weight: bold; font-family: 'Roboto Condensed', sans-serif; cursor: pointer; 
-            text-transform: uppercase; letter-spacing: 1px; transition: background 0.2s; 
-        }
+        .btn-create { background: var(--accent-gold); color: var(--text-dark); border: none; padding: 10px 20px; font-weight: 600; font-family: 'Oswald', sans-serif; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: background 0.2s; }
         .btn-create:hover { background: #fce08b; }
-        .btn-back { 
-            background: transparent; border: 1px solid var(--wood-border); color: var(--wood-border); 
-            padding: 8px 16px; cursor: pointer; font-weight: bold; text-transform: uppercase; 
-            margin-top: 20px; font-size: 14px;
-        }
+        .btn-back { background: transparent; border: 1px solid var(--wood-border); color: var(--wood-border); padding: 8px 16px; cursor: pointer; font-weight: 600; text-transform: uppercase; margin-top: 20px; font-size: 14px; font-family: 'Oswald', sans-serif; }
         .btn-back:hover { background: rgba(74, 53, 37, 0.1); }
 
-        /* ========================================= */
-        /* --- ЭКРАН 1: ГЛАВНОЕ МЕНЮ --- */
-        /* ========================================= */
-        #menu-screen { display: block; }
-        .shop-header { text-align: center; margin-bottom: 30px; position: relative; }
-        .shop-header h1 {
-            font-family: 'Playfair Display', serif; font-size: 42px; font-weight: 800;
-            color: #1a120b; text-transform: uppercase; letter-spacing: 2px;
-            border-bottom: 4px solid var(--wood-border); border-top: 4px solid var(--wood-border);
-            display: inline-block; padding: 10px 40px; background: rgba(255, 255, 255, 0.3); box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-        }
-        .shop-header p { font-size: 14px; color: #4a3525; margin-top: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-
-        .tiers-container { display: flex; flex-direction: column; gap: 20px; }
-        .tier-row { display: flex; border: 2px solid var(--wood-border); background: rgba(255, 255, 255, 0.2); }
-        .tier-label {
-            background-color: var(--tier-header); color: var(--text-light); padding: 15px; writing-mode: vertical-rl; transform: rotate(180deg);
-            font-family: 'Playfair Display', serif; font-weight: 800; letter-spacing: 2px; display: flex; align-items: center; justify-content: center;
-            text-transform: uppercase; border-left: 2px solid var(--wood-border); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
-        }
-        .tier-label.price { writing-mode: horizontal-tb; transform: none; font-size: 18px; padding: 10px 20px; border-left: none; border-right: 2px solid var(--wood-border); width: 120px; text-align: center; }
-
-        .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; padding: 15px; flex: 1; }
-        .items-grid.grid-large { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-
-        .item-card {
-            background-color: #d2be9b; border: 1px solid #a6906f; border-radius: 4px; padding: 10px;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center; cursor: pointer; transition: all 0.2s ease; position: relative;
-            box-shadow: 2px 2px 5px rgba(0,0,0,0.1); text-decoration: none; color: var(--text-dark);
-        }
-        .item-card:hover { background-color: #e8d5b5; border-color: var(--wood-border); transform: translateY(-2px); box-shadow: 2px 5px 10px rgba(0,0,0,0.2); }
-        .item-card.active { background-color: #fdf4df; border: 2px solid var(--accent-gold); box-shadow: 0 0 15px rgba(212, 175, 55, 0.5); }
-
-        .item-icon { font-size: 32px; margin-bottom: 8px; filter: sepia(1) hue-rotate(-20deg) brightness(0.8); }
-        .item-name { font-family: 'Roboto Condensed', sans-serif; font-size: 13px; font-weight: 700; line-height: 1.2; text-transform: uppercase; }
-
-        .daily-challenge-card { grid-column: span 2; flex-direction: row; text-align: left; justify-content: flex-start; padding: 15px; background: #2c2218; color: var(--text-light); border: 2px solid var(--accent-gold); }
-        .daily-challenge-card:hover { background: #3e3024; }
-        .daily-challenge-card .item-icon { font-size: 48px; margin-bottom: 0; margin-right: 15px; filter: sepia(1) hue-rotate(50deg) brightness(1.5); }
-        .daily-challenge-card .daily-info h3 { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--accent-gold); margin-bottom: 5px; }
-        .daily-challenge-card .daily-info p { font-size: 12px; color: #a0a0a0; margin-bottom: 10px; }
-
-        .create-room-section { background: rgba(44, 34, 24, 0.9); padding: 20px; border: 2px solid var(--accent-gold); color: var(--text-light); display: flex; gap: 20px; align-items: flex-end; }
-        .form-group { display: flex; flex-direction: column; gap: 5px; flex: 1; }
-        .form-group label { font-size: 12px; text-transform: uppercase; color: #a0a0a0; }
-        .create-room-section input { background: var(--paper-bg); border: 1px solid var(--wood-border); padding: 10px; color: var(--text-dark); font-family: 'Roboto Condensed', sans-serif; font-weight: 700; outline: none; width: 100%; }
-        .create-room-section input:focus { border-color: var(--accent-gold); }
-
-        /* ========================================= */
-        /* --- ЭКРАН 2: ЛОББИ --- */
-        /* ========================================= */
-        #lobby-screen { display: none; }
-        
         .lobby-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px dashed var(--wood-border); padding-bottom: 15px; margin-bottom: 25px; }
-        .lobby-title { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 800; text-transform: uppercase; }
-        
         .lobby-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
-        
-        .lobby-panel {
-            background: rgba(255, 255, 255, 0.4); border: 2px solid var(--wood-border);
-            padding: 25px; border-radius: 4px; box-shadow: inset 0 0 20px rgba(74, 53, 37, 0.1);
-        }
+        .lobby-panel { background: rgba(255, 255, 255, 0.4); border: 2px solid var(--wood-border); padding: 25px; }
+        .settings-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; border-top: 1px solid var(--wood-border); border-bottom: 1px solid var(--wood-border); padding: 15px 0; margin-bottom: 30px; }
+        .setting-item label { font-size: 12px; color: var(--wood-light); text-transform: uppercase; font-weight: 600; }
+        .setting-item select, .setting-item input { background: transparent; border: none; border-bottom: 1px solid var(--wood-border); font-size: 18px; font-weight: 600; color: #1a120b; padding-bottom: 5px; width: 100%; font-family: 'Oswald', sans-serif; }
+        .player-slot { display: flex; align-items: center; gap: 15px; background: rgba(74, 53, 37, 0.1); padding: 10px; border: 1px solid var(--wood-border); }
+        .player-avatar { width: 40px; height: 40px; background: var(--accent-gold); color: var(--wood-border); display: flex; justify-content: center; align-items: center; font-size: 20px; }
 
-        .lobby-panel h2 { font-family: 'Playfair Display', serif; font-size: 36px; margin-bottom: 10px; color: #1a120b; }
-        .lobby-panel .subtitle { font-size: 14px; color: var(--wood-light); margin-bottom: 30px; }
-
-        .settings-row {
-            display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;
-            border-top: 1px solid var(--wood-border); border-bottom: 1px solid var(--wood-border);
-            padding: 15px 0; margin-bottom: 30px;
-        }
-        .setting-item { display: flex; flex-direction: column; gap: 5px; }
-        .setting-item label { font-size: 12px; color: var(--wood-light); text-transform: uppercase; font-weight: bold; }
-        .setting-item select, .setting-item input {
-            background: transparent; border: none; border-bottom: 1px solid var(--wood-border);
-            font-family: 'Roboto Condensed', sans-serif; font-size: 18px; font-weight: bold; color: #1a120b;
-            outline: none; cursor: pointer; padding-bottom: 5px;
-        }
-        .setting-item select:hover, .setting-item input:hover { border-bottom: 2px solid var(--wood-border); }
-        .setting-item input[type="number"] { width: 60px; }
-
-        .players-list { display: flex; flex-direction: column; gap: 10px; }
-        .player-slot {
-            display: flex; align-items: center; gap: 15px;
-            background: rgba(74, 53, 37, 0.1); padding: 10px; border-radius: 4px; border: 1px solid var(--wood-border);
-        }
-        .player-avatar { width: 40px; height: 40px; background: var(--accent-gold); color: var(--wood-border); display: flex; justify-content: center; align-items: center; font-size: 20px; border-radius: 4px; }
-        .player-info-lobby { display: flex; flex-direction: column; }
-        .player-info-lobby .name { font-weight: bold; font-size: 16px; }
-        .player-info-lobby .status { font-size: 12px; color: var(--wood-light); }
-        .player-ready { margin-left: auto; color: var(--accent-green); font-weight: bold; font-size: 12px; }
-
-        /* ========================================= */
-        /* --- ЭКРАН 3: ИГРА --- */
-        /* ========================================= */
-        #game-screen { display: none; flex-direction: column; align-items: center; width: 100%; }
-        .game-header { display: flex; justify-content: space-between; width: 100%; margin-bottom: 20px; font-size: 16px; font-weight: bold; border-bottom: 2px dashed var(--wood-border); padding-bottom: 10px; }
-        .player-info span { color: var(--wood-border); }
-
+        #game-screen { flex-direction: column; align-items: center; width: 100%; }
+        .game-header { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 20px; font-size: 18px; font-weight: 600; border-bottom: 2px dashed var(--wood-border); padding-bottom: 10px; }
         .game-area { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; max-width: 900px; }
-
-        .image-container {
-            width: 300px; height: 300px; border: 4px solid var(--wood-border); border-radius: 8px;
-            overflow: hidden; background-color: #0f0f1a; box-shadow: 0 10px 20px rgba(0,0,0,0.5); position: relative;
-            display: flex; justify-content: center; align-items: center;
-        }
-
-            #hero-image { 
-            width: 100%; height: 100%; 
-            /* Меняем contain на cover, чтобы картинка заполняла весь контейнер */
-            object-fit: cover; 
-            transition: all 0.5s ease; 
-            transform: scale(1); 
-            object-position: center center; 
-        }
-
-        /* --- Стили для диалога --- */
-        #quote-container {
-            display: none; 
-            width: 100%; 
-            height: 300px; 
-            background: #1a1a1a; 
-            color: var(--text-light); 
-            flex-direction: column; 
-            justify-content: flex-start; 
-            padding: 20px; 
-            gap: 15px;
-            border: 4px solid var(--wood-border);
-            border-radius: 8px;
-            overflow-y: auto;
-        }
-
-        .dialog-bubble {
-            max-width: 80%;
-            padding: 10px 15px;
-            border-radius: 8px;
-            font-family: 'Playfair Display', serif;
-            font-size: 16px;
-            line-height: 1.4;
-            animation: fadeIn 0.5s ease;
-        }
-
-        .dialog-bubble.left {
-            align-self: flex-start;
-            background: #2a2a2a;
-            border-left: 3px solid var(--accent-gold);
-            text-align: left;
-        }
-
-        .dialog-bubble.right {
-            align-self: flex-end;
-            background: #3a3a3a;
-            border-right: 3px solid var(--accent-green);
-            text-align: right;
-        }
-
-        .dialog-author {
-            font-size: 12px;
-            color: #888;
-            margin-top: 5px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .message-box { min-height: 30px; font-size: 20px; font-weight: bold; text-align: center; margin-top: 10px; font-family: 'Playfair Display', serif; }
+        .image-container { width: 300px; height: 300px; border: 4px solid var(--wood-border); border-radius: 8px; overflow: hidden; background-color: #0f0f1a; position: relative; display: flex; justify-content: center; align-items: center; }
+        #hero-image { width: 100%; height: 100%; object-fit: cover; transition: all 0.5s ease; transform: scale(1); object-position: center center; }
+        #quote-container { display: none; width: 100%; height: 300px; background: #1a1a1a; color: var(--text-light); flex-direction: column; justify-content: flex-start; padding: 20px; gap: 15px; border: 4px solid var(--wood-border); border-radius: 8px; }
+        .dialog-bubble { max-width: 80%; padding: 10px 15px; border-radius: 8px; font-family: 'Roboto Condensed', sans-serif; font-size: 16px; line-height: 1.4; }
+        .dialog-bubble.left { align-self: flex-start; background: #2a2a2a; border-left: 3px solid var(--accent-gold); }
+        .dialog-bubble.right { align-self: flex-end; background: #3a3a3a; border-right: 3px solid var(--accent-green); text-align: right; }
+        .dialog-author { font-size: 12px; color: #888; margin-top: 5px; text-transform: uppercase; }
+        .message-box { min-height: 30px; font-size: 20px; font-weight: 600; text-align: center; margin-top: 10px; font-family: 'Oswald', sans-serif; }
         .success { color: #2e7d32; }
-        .error { color: #c62828; }
-
-        .hero-selector {
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-            gap: 8px; width: 100%; margin-top: 10px; padding: 10px;
-            background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid var(--wood-border);
-        }
-        .hero-btn {
-            background: #1a1a1a; border: 2px solid #333; border-radius: 4px; padding: 0;
-            aspect-ratio: 2/3; cursor: pointer; position: relative; overflow: hidden;
-            transition: all 0.2s ease; box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
-        }
-        .hero-btn img {
-            width: 100%; height: 100%; object-fit: cover; transition: filter 0.3s, transform 0.3s;
-            filter: grayscale(80%) brightness(0.4) contrast(1.2); transform: scale(1.05);
-        }
-        .hero-btn:hover { border-color: var(--accent-gold); z-index: 2; }
-        .hero-btn:hover img { filter: grayscale(0%) brightness(1.1); transform: scale(1); }
-        .hero-btn::after {
-            content: attr(data-name); position: absolute; bottom: 0; left: 0; right: 0;
-            background: rgba(0,0,0,0.85); color: var(--accent-gold); font-size: 10px;
-            text-align: center; padding: 2px 0; opacity: 0; transition: opacity 0.2s;
-            pointer-events: none; font-weight: bold; text-transform: uppercase;
-        }
+        .error { color: var(--danger-red); }
+        .hero-selector { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px; width: 100%; margin-top: 10px; padding: 20px; background: rgba(0,0,0,0.4); border-radius: 8px; border: 1px solid var(--wood-border); position: relative; }
+        .hero-btn { background: #111; border: 2px solid #333; border-radius: 6px; padding: 0; aspect-ratio: 2/3; cursor: pointer; position: relative; transition: all 0.2s ease; z-index: 1; }
+        .hero-glow { position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 6px; opacity: 0; z-index: -1; background: var(--accent-green); filter: blur(15px); transition: all 0.3s ease; }
+        .hero-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; filter: grayscale(80%) brightness(0.4); position: relative; z-index: 2; transition: filter 0.3s; }
+        .hero-btn:hover { border-color: var(--accent-gold); z-index: 10; animation: shake 1.5s ease-in-out infinite alternate; }
+        .hero-btn:hover img { filter: grayscale(0%) brightness(1.1); }
+        .hero-btn:hover .hero-glow { opacity: 1; box-shadow: 0 0 20px 5px rgba(139, 195, 74, 0.8); transform: scale(1.05); }
+        .hero-btn::after { content: attr(data-name); position: absolute; bottom: -25px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); color: var(--accent-gold); font-size: 10px; padding: 2px 6px; border-radius: 4px; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 10; }
         .hero-btn:hover::after { opacity: 1; }
+        .hero-btn.wrong { pointer-events: none; }
+        .hero-btn.wrong img { filter: grayscale(100%) brightness(0.3) sepia(100%) hue-rotate(-50deg) saturate(300%) !important; transform: scale(1) !important; }
+        .hero-btn.wrong .hero-glow { opacity: 0 !important; }
+        .hero-btn.wrong::before { content: '✕'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 80px; color: rgba(200, 20, 20, 0.8); font-weight: bold; z-index: 5; }
         .hero-btn:disabled { cursor: not-allowed; opacity: 0.5; }
-        .hero-btn:disabled:hover { border-color: #333; }
+
+        #results-screen { display: none; flex-direction: column; width: 100%; height: 100%; }
+        .results-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .result-hero-card { background: rgba(0,0,0,0.6); border: 2px solid var(--wood-border); border-radius: 8px; display: flex; padding: 20px; gap: 20px; color: var(--text-light); position: relative; overflow: hidden; }
+        .result-hero-img { width: 150px; height: 250px; object-fit: contain; border-radius: 4px; z-index: 2; }
+        .result-hero-info { display: flex; flex-direction: column; justify-content: center; z-index: 2; }
+        .result-hero-info h2 { font-family: 'Oswald', sans-serif; font-size: 42px; color: var(--accent-gold); margin-bottom: 10px; }
+        .players-table-container { background: rgba(44, 34, 24, 0.9); border: 2px solid var(--accent-gold); padding: 20px; border-radius: 8px; color: var(--text-light); }
+        .players-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .players-table th { text-align: left; font-size: 12px; color: #888; text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid #555; }
+        .players-table td { padding: 10px 0; font-size: 16px; border-bottom: 1px solid #333; }
+        .players-table tr:last-child td { border-bottom: none; }
+        .player-score { color: var(--accent-green); font-weight: 600; font-size: 20px; }
+        .results-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 20px; border-top: 2px dashed var(--wood-border); }
+        .timer-display { font-size: 24px; font-weight: 700; color: var(--danger-red); font-family: monospace; }
+        .countdown-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.95); z-index: 100; display: flex; justify-content: center; align-items: center; color: var(--accent-gold); font-family: 'Oswald', sans-serif; font-size: 80px; font-weight: 700; border-radius: 4px; }
+        .history-panel { margin-top: 20px; background: rgba(44, 34, 24, 0.9); border: 2px solid var(--accent-gold); padding: 20px; border-radius: 8px; color: var(--text-light); display: none; }
+        .history-panel.active { display: block; }
+        .history-title { font-family: 'Oswald', sans-serif; font-size: 20px; margin-bottom: 15px; color: var(--accent-gold); }
+        .history-list { display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; }
+        .history-item-row { display: flex; flex-direction: column; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 4px; border: 1px solid #444; }
+        .history-item-header { font-size: 14px; color: #aaa; margin-bottom: 8px; display: flex; justify-content: space-between; }
+        .history-heroes { display: flex; gap: 8px; flex-wrap: wrap; }
+        .history-hero-img { width: 40px; height: 60px; object-fit: cover; border-radius: 4px; border: 2px solid #333; }
+        .history-hero-img.correct { border-color: var(--accent-green); box-shadow: 0 0 10px rgba(139,195,74,0.5); }
+        .history-hero-img.wrong { border-color: var(--danger-red); opacity: 0.6; }
+
+        #end-screen { display: none; flex-direction: column; width: 100%; }
+        .end-title { font-family: 'Oswald', sans-serif; font-size: 48px; font-weight: 700; color: #1a120b; margin-bottom: 10px; }
+        .end-subtitle { font-size: 16px; color: var(--wood-light); margin-bottom: 30px; }
+        
+        .end-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        .end-table th { text-align: left; padding: 10px; font-size: 14px; color: var(--wood-light); border-bottom: 2px solid var(--wood-border); text-transform: uppercase; }
+        .end-table td { padding: 15px 10px; font-size: 18px; border-bottom: 1px solid rgba(74, 53, 37, 0.3); font-weight: 600; }
+        .end-table tr:last-child td { border-bottom: none; }
+        
+        .end-buttons { display: flex; gap: 20px; align-items: center; }
+        .end-hint { font-size: 14px; color: var(--wood-light); margin-top: 15px; }
+        
+        .end-sidebar { background: rgba(44, 34, 24, 0.9); border: 2px solid var(--accent-gold); padding: 20px; border-radius: 8px; color: var(--text-light); }
+        .end-player-info { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+        .end-player-avatar { width: 50px; height: 50px; background: var(--accent-gold); color: #000; display: flex; justify-content: center; align-items: center; font-size: 24px; border-radius: 4px; }
+        .end-player-name { font-size: 20px; font-weight: bold; }
+        .end-player-status { font-size: 14px; color: var(--accent-green); }
+        .end-player-score { font-size: 24px; font-weight: bold; color: var(--accent-green); margin-left: auto; }
+
+        #coop-setup-screen .lobby-panel { max-width: 720px; margin: 0 auto; }
+        .coop-count-row { display: flex; gap: 12px; align-items: center; margin-bottom: 25px; }
+        .coop-count-btn { width: 50px; height: 50px; border: 2px solid var(--wood-border); background: transparent; font-size: 22px; font-weight: 700; cursor: pointer; font-family: 'Oswald', sans-serif; color: var(--wood-border); transition: all 0.2s; border-radius: 4px; }
+        .coop-count-btn.active { background: var(--accent-gold); border-color: var(--accent-gold); color: var(--text-dark); }
+        .coop-count-btn:hover { border-color: var(--accent-gold); }
+        .coop-names-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px; }
+        .coop-name-row { display: flex; align-items: center; gap: 12px; background: rgba(74, 53, 37, 0.08); padding: 10px 15px; border: 1px solid var(--wood-border); border-radius: 4px; }
+        .coop-name-row .num { width: 32px; height: 32px; border-radius: 50%; background: var(--accent-gold); color: var(--text-dark); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+        .coop-name-row input { flex: 1; background: transparent; border: none; border-bottom: 1px solid var(--wood-border); font-size: 18px; font-weight: 600; color: #1a120b; padding: 6px 0; outline: none; font-family: 'Oswald', sans-serif; }
+        .coop-name-row input:focus { border-color: var(--accent-gold); }
+
+        #player-turn-overlay { position: fixed; inset: 0; background: rgba(10, 9, 8, 0.97); z-index: 500; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 20px; cursor: pointer; }
+        #player-turn-overlay.active { display: flex; animation: fadeIn 0.3s ease; }
+        .turn-label { font-size: 20px; color: #888; text-transform: uppercase; letter-spacing: 3px; }
+        .turn-name { font-family: 'Oswald', sans-serif; font-size: 72px; font-weight: 700; color: var(--accent-gold); text-shadow: 0 0 40px rgba(212, 175, 55, 0.5); text-align: center; padding: 0 20px; word-break: break-word; }
+        .turn-hint { font-size: 16px; color: #aaa; margin-top: 20px; padding: 10px 24px; border: 1px solid #444; border-radius: 4px; }
 
         @media (max-width: 900px) {
-            .tier-row { flex-direction: column; }
-            .tier-label.price { width: 100%; border-right: none; border-bottom: 2px solid var(--wood-border); }
-            .tier-label:not(.price) { writing-mode: horizontal-tb; transform: none; border-left: none; border-bottom: 2px solid var(--wood-border); }
-            .create-room-section { flex-direction: column; align-items: stretch; }
+            .modes-grid { flex-direction: column; }
+            .mode-card { width: 100%; max-width: 350px; height: 500px; }
+            .bottom-panel { flex-direction: column; }
             .lobby-grid { grid-template-columns: 1fr; }
-            .settings-row { grid-template-columns: 1fr 1fr; }
+            .results-grid { grid-template-columns: 1fr; }
+            .end-grid { grid-template-columns: 1fr !important; }
+            .turn-name { font-size: 48px; }
         }
     </style>
 </head>
 <body>
 
-    <!-- Скрытый SVG-фильтр для эффекта пикселизации -->
-    <svg style="display: none;">
-        <defs>
-            <filter id="pixelate" x="0" y="0">
-                <feFlood x="0" y="0" width="1" height="1"/>
-                <feComposite width="25" height="25" id="pixel-composite"/>
-                <feTile result="a"/>
-                <feComposite in="SourceGraphic" in2="a" operator="in"/>
-                <feMorphology operator="dilate" radius="1"/>
-            </filter>
-        </defs>
-    </svg>
+    <div id="splash-screen"></div>
 
-    <div class="shop-container">
+    <div id="player-turn-overlay" onclick="dismissTurnOverlay()">
+        <div class="turn-label">Сейчас играет</div>
+        <div class="turn-name" id="turn-name">Игрок</div>
+        <div class="turn-hint">Нажмите, чтобы начать раунд</div>
+    </div>
+
+    <div id="menu-screen">
+        <div class="menu-title">Выберите режим игры:</div>
         
-        <!-- ========================================= -->
-        <!-- ЭКРАН 1: ГЛАВНОЕ МЕНЮ -->
-        <!-- ========================================= -->
-        <div id="menu-screen">
-            <header class="shop-header">
-                <h1>Deadlock Guesser</h1>
-                <p>Artillery Bought and Sold</p>
-            </header>
+        <div class="modes-grid">
+            <div class="mode-card" onclick="selectMode('create')">
+                <div class="mode-glow"></div>
+                <img src="images/hero_atlas_card.webp" alt="Создать лобби">
+                <div class="mode-name">Создать лобби</div>
+            </div>
 
-            <div class="tiers-container">
-                <div class="tier-row">
-                    <div class="tier-label price">TIER 1<br>Меню</div>
-                    <div class="items-grid grid-large">
-                        <div class="item-card daily-challenge-card">
-                            <div class="item-icon">🗓️</div>
-                            <div class="daily-info">
-                                <h3>Загадка дня</h3>
-                                <p>Один герой для всех. 6 попыток.</p>
-                                <button class="btn-create" style="padding: 5px 10px; font-size: 12px;" onclick="alert('В разработке!')">Играть &rarr;</button>
-                            </div>
-                        </div>
-                        <div class="item-card" id="mode-single" onclick="selectMode('single')">
-                            <div class="item-icon">👤</div>
-                            <div class="item-name">Одиночная<br>игра</div>
-                        </div>
-                        <div class="item-card" onclick="alert('PvP режим в разработке!')">
-                            <div class="item-icon">➕</div>
-                            <div class="item-name">Создать<br>комнату</div>
-                        </div>
+            <div class="mode-card" onclick="selectMode('single')">
+                <div class="mode-glow"></div>
+                <img src="images/hero_haze_card.webp" alt="Одиночная игра">
+                <div class="mode-name">Одиночная игра</div>
+            </div>
+
+            <div class="mode-card" onclick="selectMode('join')">
+                <div class="mode-glow"></div>
+                <img src="images/hero_fencer_card.webp" alt="Присоединиться">
+                <div class="mode-name">Присоединиться</div>
+            </div>
+
+            <div class="mode-card" onclick="selectMode('coop')">
+                <div class="mode-glow"></div>
+                <img src="images/hero_warden_card.webp" alt="На одном устройстве">
+                <div class="mode-name">На одном устройстве</div>
+            </div>
+        </div>
+
+        <div class="bottom-panel">
+            <div class="nickname-block">
+                <label>Твой никнейм</label>
+                <input type="text" id="username-input" placeholder="Аноним" maxlength="15">
+            </div>
+            
+            <div class="daily-block" id="daily-block" onclick="startDailyChallenge()">
+                <div class="daily-info-text">
+                    <h4>Загадка дня</h4>
+                    <p id="daily-desc">Один герой для всех. 6 попыток.</p>
+                </div>
+                <div class="daily-btn" id="daily-btn-text">Играть &rarr;</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="shop-container" id="coop-setup-screen">
+        <div class="lobby-header">
+            <div class="lobby-title" style="font-size: 24px; font-family: 'Oswald';">
+                На одном устройстве
+            </div>
+            <button class="btn-back" style="margin-top: 0;" onclick="backToMenu()">Выйти</button>
+        </div>
+
+        <div class="lobby-panel">
+            <h2 style="font-size: 36px; font-family: 'Playfair Display'; margin-bottom: 10px;">Игроки</h2>
+            <p style="margin-bottom: 25px; color: var(--wood-light);">Сколько человек играет? Каждый ходит по очереди.</p>
+
+            <div class="coop-count-row" id="coop-count-row">
+                <button class="coop-count-btn" data-count="2">2</button>
+                <button class="coop-count-btn" data-count="3">3</button>
+                <button class="coop-count-btn" data-count="4">4</button>
+                <button class="coop-count-btn" data-count="5">5</button>
+                <button class="coop-count-btn" data-count="6">6</button>
+            </div>
+
+            <div class="coop-names-list" id="coop-names-list"></div>
+
+            <div class="settings-row" style="grid-template-columns: repeat(3, 1fr);">
+                <div class="setting-item">
+                    <label>Как угадываем</label>
+                    <select id="coop-setting-gamemode">
+                        <option value="splash">По сплеш-арту (фрагмент)</option>
+                        <option value="pixels">По пикселям (пикселизация)</option>
+                        <option value="quotes">По диалогам</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label>Раундов (всего)</label>
+                    <input type="number" id="coop-setting-rounds" value="5" min="1" max="20">
+                </div>
+                <div class="setting-item">
+                    <label>Попыток</label>
+                    <input type="number" id="coop-setting-attempts" value="6" min="1" max="10">
+                </div>
+            </div>
+
+            <button class="btn-create" style="width: 260px; height: 50px; font-size: 16px; margin-top: 20px;" onclick="startCoopMatch()">Начать матч</button>
+        </div>
+    </div>
+
+    <div class="shop-container" id="lobby-screen">
+        <div class="lobby-header">
+            <div class="lobby-title" style="font-size: 24px; font-family: 'Oswald';">
+                <span id="lobby-title-text">Одиночная игра</span>
+            </div>
+            <button class="btn-back" style="margin-top: 0;" onclick="backToMenu()">Выйти</button>
+        </div>
+
+        <div class="lobby-grid">
+            <div class="lobby-panel">
+                <h2 style="font-size: 36px; font-family: 'Playfair Display'; margin-bottom: 10px;">Герои</h2>
+                <p style="margin-bottom: 30px; color: var(--wood-light);">Настрой раунды и нажми «Начать матч».</p>
+
+                <div class="settings-row">
+                    <div class="setting-item" style="grid-column: span 2;">
+                        <label>Как угадываем</label>
+                        <select id="setting-gamemode">
+                            <option value="splash">По сплеш-арту (фрагмент)</option>
+                            <option value="pixels">По пикселям (пикселизация)</option>
+                            <option value="quotes">По диалогам</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label>Раундов</label>
+                        <input type="number" id="setting-rounds" value="5" min="1" max="20">
+                    </div>
+                    <div class="setting-item">
+                        <label>Попыток</label>
+                        <input type="number" id="setting-attempts" value="6" min="1" max="10">
                     </div>
                 </div>
 
-                <div class="tier-row">
-                    <div class="tier-label">TIER 2<br>Категории</div>
-                    <div class="items-grid">
-                        <div class="item-card active" id="cat-heroes">
-                            <div class="item-icon">🦸</div>
-                            <div class="item-name">Герои</div>
-                        </div>
-                        <div class="item-card" onclick="alert('Скоро!')"><div class="item-icon">🔫</div><div class="item-name">Оружие</div></div>
-                        <div class="item-card" onclick="alert('Скоро!')"><div class="item-icon">⚙️</div><div class="item-name">Предметы</div></div>
-                    </div>
-                </div>
+                <button class="btn-create" style="width: 200px; height: 50px; font-size: 16px;" onclick="startMatch()">Начать матч</button>
+            </div>
 
-                <div class="tier-row">
-                    <div class="tier-label">TIER 3<br>Настройки</div>
-                    <div style="padding: 20px; flex: 1; display: flex; flex-direction: column;">
-                        <div class="create-room-section">
-                            <div class="form-group">
-                                <label>Никнейм</label>
-                                <input type="text" id="username-input" placeholder="Твое имя">
-                            </div>
-                            <div class="form-group">
-                                <label>Режим</label>
-                                <input type="text" id="mode-display" value="Не выбран" disabled style="background: #d2be9b; cursor: not-allowed;">
-                            </div>
-                            <button class="btn-create" id="start-game-btn" onclick="goToLobby()">Перейти в лобби &rarr;</button>
-                        </div>
+            <div class="lobby-panel">
+                <h2 style="font-size: 24px; margin-bottom: 20px;">Участники</h2>
+                <div class="player-slot">
+                    <div class="player-avatar">★</div>
+                    <div style="display: flex; flex-direction: column;">
+                        <span style="font-weight: bold; font-size: 16px;" id="lobby-username">Игрок</span>
+                        <span style="font-size: 12px; color: var(--wood-light);">Ведущий · Ты</span>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- ========================================= -->
-        <!-- ЭКРАН 2: ЛОББИ -->
-        <!-- ========================================= -->
-        <div id="lobby-screen">
-            <div class="lobby-header">
-                <div class="lobby-title">Одиночная игра <span style="font-size: 16px; color: var(--wood-light); margin-left: 10px;">#SINGLE</span></div>
-                <button class="btn-back" style="margin-top: 0;" onclick="backToMenu()">Выйти</button>
+    <div class="shop-container" id="game-screen">
+        <div class="game-header">
+            <div class="player-info">Игрок: <span id="display-nickname">Гость</span></div>
+            <div class="player-info">Раунд: <span id="round-info">1 / 5</span></div>
+            <div class="player-info">Попытки: <span id="attempts-info">0 / 6</span></div>
+            <div class="timer-display" id="timer-display">01:00</div>
+        </div>
+
+        <div class="game-area">
+            <div class="image-container" id="visual-container">
+                <div class="countdown-overlay" id="countdown-overlay">3</div>
+                <img id="hero-image" src="" alt="Герой">
+                <div id="quote-container">
+                    <div class="dialog-bubble left"><div class="dialog-text" id="dialog-text-1">...</div><div class="dialog-author" id="dialog-author-1">— Неизвестный 1</div></div>
+                    <div class="dialog-bubble right"><div class="dialog-text" id="dialog-text-2">...</div><div class="dialog-author" id="dialog-author-2">— Неизвестный 2</div></div>
+                </div>
             </div>
 
-            <div class="lobby-grid">
-                <div class="lobby-panel">
-                    <h2>Герои</h2>
-                    <p class="subtitle">Настрой раунды и нажми «Начать матч».</p>
+            <div class="message-box" id="game-message"></div>
+            <div class="hero-selector" id="hero-selector"></div>
+            <button class="btn-back" onclick="backToLobby()">&larr; Вернуться в лобби</button>
+        </div>
+    </div>
 
-                    <div class="settings-row">
-                        <div class="setting-item" style="grid-column: span 2;">
-                            <label>Как угадываем</label>
-                            <select id="setting-gamemode">
-                                <option value="splash">По сплеш-арту (фрагмент)</option>
-                                <option value="pixels">По пикселям (пикселизация)</option>
-                                <option value="quotes">По диалогам</option>
-                            </select>
-                        </div>
-                        <div class="setting-item">
-                            <label>Раундов</label>
-                            <input type="number" id="setting-rounds" value="10" min="1" max="20">
-                        </div>
-                        <div class="setting-item">
-                            <label>Попыток</label>
-                            <input type="number" id="setting-attempts" value="6" min="1" max="10">
-                        </div>
-                    </div>
+    <div class="shop-container" id="results-screen">
+        <div class="lobby-header">
+            <div class="lobby-title" style="color: var(--accent-gold);" id="results-title">Результаты раунда</div>
+            <button class="btn-back" style="margin-top: 0;" onclick="toggleHistory()">История раундов</button>
+        </div>
 
-                    <button class="btn-create" style="width: 200px; height: 50px; font-size: 16px;" onclick="startMatch()">Начать матч</button>
+        <div class="results-grid">
+            <div class="result-hero-card">
+                <img id="result-hero-img" class="result-hero-img" src="" alt="Ответ">
+                <div class="result-hero-info"><h2 id="result-hero-name">Имя героя</h2></div>
+            </div>
+
+            <div class="players-table-container">
+                <h3 id="results-table-title">Игроки</h3>
+                <table class="players-table">
+                    <thead>
+                        <tr id="results-thead-row">
+                            <th>Место</th><th>Игрок</th><th>Время</th><th>Попытки</th><th>Очки</th>
+                        </tr>
+                    </thead>
+                    <tbody id="results-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="history-panel" id="history-panel">
+            <div class="history-title">История раундов</div>
+            <div class="history-list" id="history-list"></div>
+        </div>
+
+        <div class="results-footer">
+            <div style="font-size: 18px;" id="results-footer-text">Ожидание готовности...</div>
+            <button class="btn-create" style="padding: 15px 40px; font-size: 18px;" id="next-round-btn" onclick="nextRoundFromResults()">Следующий раунд &rarr;</button>
+        </div>
+    </div>
+
+    <div class="shop-container" id="end-screen">
+        <div class="lobby-header">
+            <div class="lobby-title"><span id="end-mode-title">Одиночная игра</span> <span style="font-size: 16px; color: var(--wood-light); margin-left: 10px;" id="end-mode-hash">#SINGLE</span></div>
+            <button class="btn-back" style="margin-top: 0;" onclick="backToMenu()">Выйти</button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;" class="end-grid">
+            <div>
+                <div class="end-title">Итоги матча</div>
+                <div class="end-subtitle" id="end-subtitle-text">Матч завершён.</div>
+                
+                <table class="end-table">
+                    <thead id="end-table-head">
+                        <tr>
+                            <th>Место</th>
+                            <th>Игрок</th>
+                            <th>Угадано</th>
+                            <th>Ср. попыток</th>
+                            <th>Всего</th>
+                        </tr>
+                    </thead>
+                    <tbody id="end-table-body"></tbody>
+                </table>
+
+                <div class="end-buttons">
+                    <button class="btn-create" style="padding: 15px 40px; font-size: 16px;" onclick="restartMatch()">Реванш</button>
+                    <button class="btn-create" style="background: transparent; border: 2px solid var(--wood-border); color: var(--wood-border); padding: 13px 40px; font-size: 16px;" onclick="openEndHistory()">История матча</button>
                 </div>
+                <div class="end-hint">Реванш вернёт всех в лобби и сбросит историю этого матча.</div>
+            </div>
 
-                <div class="lobby-panel" style="background: transparent; border: none; box-shadow: none; padding: 0;">
-                    <div class="lobby-panel" style="padding: 20px;">
-                        <h2 style="font-size: 24px; margin-bottom: 20px;">Участники</h2>
-                        <div class="players-list">
-                            <div class="player-slot">
-                                <div class="player-avatar">★</div>
-                                <div class="player-info-lobby">
-                                    <span class="name" id="lobby-username">Игрок</span>
-                                    <span class="status">Ведущий · Ты</span>
-                                </div>
-                                <div class="player-ready">Ждёт</div>
-                            </div>
-                        </div>
+            <div class="end-sidebar">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                    <h3 style="font-size: 20px; color: var(--text-light);">Игроки</h3>
+                    <span style="font-size: 12px; color: #888; text-transform: uppercase;">Всего очков</span>
+                </div>
+                
+                <div id="end-sidebar-list"></div>
+
+                <div style="margin-top: 20px;">
+                    <div style="font-size: 14px; color: #aaa; margin-bottom: 10px;">История раундов</div>
+                    <div style="background: rgba(0,0,0,0.3); border: 1px solid #444; border-radius: 4px; padding: 15px; text-align: center; color: #aaa; cursor: pointer;" onclick="openEndHistory()">
+                        ▶ Открыть историю
                     </div>
                 </div>
             </div>
         </div>
-
-        <!-- ========================================= -->
-        <!-- ЭКРАН 3: ИГРА -->
-        <!-- ========================================= -->
-        <div id="game-screen">
-            <div class="game-header">
-                <div class="player-info">Игрок: <span id="display-nickname">Гость</span></div>
-                <div class="player-info">Раунд: <span id="round-info">1 / 10</span></div>
-                <div class="player-info">Попытки: <span id="attempts-info">0 / 6</span></div>
-            </div>
-
-            <div class="game-area">
-                <div class="image-container" id="visual-container">
-                    <img id="hero-image" src="" alt="Герой">
-                    
-                    <!-- Контейнер для диалога -->
-                    <div id="quote-container">
-                        <div class="dialog-bubble left">
-                            <div class="dialog-text" id="dialog-text-1">...</div>
-                            <div class="dialog-author" id="dialog-author-1">— Неизвестный 1</div>
-                        </div>
-                        <div class="dialog-bubble right">
-                            <div class="dialog-text" id="dialog-text-2">...</div>
-                            <div class="dialog-author" id="dialog-author-2">— Неизвестный 2</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="message-box" id="game-message"></div>
-
-                <div class="hero-selector" id="hero-selector">
-                    <!-- Сюда загружаются карточки -->
-                </div>
-
-                <button class="btn-back" onclick="backToLobby()">&larr; Вернуться в лобби</button>
-            </div>
-        </div>
-
     </div>
 
     <script>
-    const TEST_MODE = true; 
+        const TEST_MODE = true; 
 
-    const HEROES_DB = [
-        { id: "artist", name: "The Artist", imageCard: "images/hero_artist_card.webp", imageFull: "images/hero_artist_card.webp" },
-        { id: "astro", name: "Astro", imageCard: "images/hero_astro_card.webp", imageFull: "images/hero_astro_card.webp" },
-        { id: "atlas", name: "Abrams", imageCard: "images/hero_atlas_card.webp", imageFull: "heroes/abrams.png" }, 
-        { id: "baba", name: "Baba", imageCard: "images/hero_baba_card.webp", imageFull: "images/hero_baba_card.webp" },
-        { id: "bebop", name: "Bebop", imageCard: "images/hero_bebop_card.webp", imageFull: "images/hero_bebop_card.webp" },
-        { id: "bookworm", name: "Paige", imageCard: "images/hero_bookworm_card.webp", imageFull: "images/hero_bookworm_card.webp" }, 
-        { id: "chessmaster", name: "The Chessmaster", imageCard: "images/hero_chessmaster_card.webp", imageFull: "images/hero_chessmaster_card.webp" },
-        { id: "chrono", name: "Paradox", imageCard: "images/hero_chrono_card.webp", imageFull: "images/hero_chrono_card.webp" }, 
-        { id: "deadpack", name: "Deadman Danny", imageCard: "images/hero_deadpack_card.webp", imageFull: "images/hero_deadpack_card.webp" },
-        { id: "doorman", name: "The Doorman", imageCard: "images/hero_doorman_card.webp", imageFull: "images/hero_doorman_card.webp" },
-        { id: "drifter", name: "Drifter", imageCard: "images/hero_drifter_card.webp", imageFull: "images/hero_drifter_card.webp" },
-        { id: "dynamo", name: "Dynamo", imageCard: "images/hero_dynamo_card.webp", imageFull: "images/hero_dynamo_card.webp" },
-        { id: "familiar", name: "Rem", imageCard: "images/hero_familiar_card.webp", imageFull: "images/hero_familiar_card.webp" }, 
-        { id: "fencer", name: "Apollo", imageCard: "images/hero_fencer_card.webp", imageFull: "heroes/apollo.png" }, 
-        { id: "forge", name: "Forge", imageCard: "images/hero_forge_card.webp", imageFull: "images/hero_forge_card.webp" },
-        { id: "frank", name: "Victor", imageCard: "images/hero_frank_card.webp", imageFull: "images/hero_frank_card.webp" }, 
-        { id: "ghost", name: "Ghost", imageCard: "images/hero_ghost_card.webp", imageFull: "images/hero_ghost_card.webp" },
-        { id: "gigawatt", name: "Seven", imageCard: "images/hero_gigawatt_card.webp", imageFull: "images/hero_gigawatt_card.webp" }, 
-        { id: "haze", name: "Haze", imageCard: "images/hero_haze_card.webp", imageFull: "images/hero_haze_card.webp" },
-        { id: "hornet", name: "Vindicta", imageCard: "images/hero_hornet_card.webp", imageFull: "images/hero_hornet_card.webp" }, 
-        { id: "inferno", name: "Infernus", imageCard: "images/hero_inferno_card.webp", imageFull: "images/hero_inferno_card.webp" },
-        { id: "kelvin", name: "Kelvin", imageCard: "images/hero_kelvin_card.webp", imageFull: "images/hero_kelvin_card.webp" },
-        { id: "krill", name: "Mo & Krill", imageCard: "images/hero_krill_card.webp", imageFull: "images/hero_krill_card.webp" },
-        { id: "lash", name: "Lash", imageCard: "images/hero_lash_card.webp", imageFull: "images/hero_lash_card.webp" },
-        { id: "magician", name: "Sinclair", imageCard: "images/hero_magician_card.webp", imageFull: "images/hero_magician_card.webp" }, 
-        { id: "mirage", name: "Mirage", imageCard: "images/hero_mirage_card.webp", imageFull: "images/hero_mirage_card.webp" },
-        { id: "nano", name: "Pocket", imageCard: "images/hero_nano_card.webp", imageFull: "images/hero_nano_card.webp" }, 
-        { id: "necro", name: "Graves", imageCard: "images/hero_necro_card.webp", imageFull: "images/hero_necro_card.webp" }, 
-        { id: "nurse", name: "Nurse Harrow", imageCard: "images/hero_nurse_card.webp", imageFull: "images/hero_nurse_card.webp" },
-        { id: "orion", name: "Grey Talon", imageCard: "images/hero_orion_card.webp", imageFull: "images/hero_orion_card.webp" }, 
-        { id: "priest", name: "Venator", imageCard: "images/hero_priest_card.webp", imageFull: "images/hero_priest_card.webp" },
-        { id: "punkgoat", name: "Punkgoat", imageCard: "images/hero_punkgoat_card.webp", imageFull: "images/hero_punkgoat_card.webp" },
-        { id: "ratking", name: "Rat King", imageCard: "images/hero_ratking_card.webp", imageFull: "images/hero_ratking_card.webp" },
-        { id: "shiv", name: "Shiv", imageCard: "images/hero_shiv_card.webp", imageFull: "images/hero_shiv_card.webp" },
-        { id: "synth", name: "Pocket (Synth)", imageCard: "images/hero_synth_card.webp", imageFull: "images/hero_synth_card.webp" }, 
-        { id: "tenqu", name: "Tenqu", imageCard: "images/hero_tenqu_card.webp", imageFull: "images/hero_tenqu_card.webp" },
-        { id: "unicorn", name: "Unicorn", imageCard: "images/hero_unicorn_card.webp", imageFull: "images/hero_unicorn_card.webp" },
-        { id: "vampirebat", name: "Mina", imageCard: "images/hero_vampirebat_card.webp", imageFull: "images/hero_vampirebat_card.webp" },
-        { id: "viper", name: "Vyper", imageCard: "images/hero_viper_card.webp", imageFull: "images/hero_viper_card.webp" },
-        { id: "viscous", name: "Viscous", imageCard: "images/hero_viscous_card.webp", imageFull: "images/hero_viscous_card.webp" },
-        { id: "warden", name: "Warden", imageCard: "images/hero_warden_card.webp", imageFull: "images/hero_warden_card.webp" },
-        { id: "werewolf", name: "Werewolf", imageCard: "images/hero_werewolf_card.webp", imageFull: "images/hero_werewolf_card.webp" },
-        { id: "wraith", name: "Wraith", imageCard: "images/hero_wraith_card.webp", imageFull: "images/hero_wraith_card.webp" },
-        { id: "yamato", name: "Yamato", imageCard: "images/hero_yamato_card.webp", imageFull: "images/hero_yamato_card.webp" }
-    ];
+                        const HEROES_DB = [
+            { id: "artist", name: "The Artist", imageCard: "images/hero_artist_card.webp", imageFull: "images/hero_artist_card.webp" },
+            { id: "astro", name: "Astro", imageCard: "images/hero_astro_card.webp", imageFull: "heroes/holiday.png" }, // <-- ИСПРАВЛЕНО
+            { id: "atlas", name: "Abrams", imageCard: "images/hero_atlas_card.webp", imageFull: "heroes/abrams.png" }, 
+            { id: "baba", name: "Baba", imageCard: "images/hero_baba_card.webp", imageFull: "heroes/baba.png" },
+            { id: "bebop", name: "Bebop", imageCard: "images/hero_bebop_card.webp", imageFull: "heroes/bebop.png" },
+            { id: "bookworm", name: "Paige", imageCard: "images/hero_bookworm_card.webp", imageFull: "images/hero_bookworm_card.webp" }, 
+            { id: "chessmaster", name: "The Chessmaster", imageCard: "images/hero_chessmaster_card.webp", imageFull: "images/hero_chessmaster_card.webp" },
+            { id: "chrono", name: "Paradox", imageCard: "images/hero_chrono_card.webp", imageFull: "images/hero_chrono_card.webp" }, 
+            { id: "deadpack", name: "Deadman Danny", imageCard: "images/hero_deadpack_card.webp", imageFull: "heroes/deadman_danny.png" },
+            { id: "doorman", name: "The Doorman", imageCard: "images/hero_doorman_card.webp", imageFull: "heroes/the_doorman.png" },
+            { id: "drifter", name: "Drifter", imageCard: "images/hero_drifter_card.webp", imageFull: "heroes/drifter.png" },
+            { id: "dynamo", name: "Dynamo", imageCard: "images/hero_dynamo_card.webp", imageFull: "heroes/dynamo.png" }, // <-- ИСПРАВЛЕНО
+            { id: "familiar", name: "Rem", imageCard: "images/hero_familiar_card.webp", imageFull: "images/hero_familiar_card.webp" }, 
+            { id: "fencer", name: "Apollo", imageCard: "images/hero_fencer_card.webp", imageFull: "heroes/apollo.png" }, 
+            { id: "forge", name: "Forge", imageCard: "images/hero_forge_card.webp", imageFull: "images/hero_forge_card.webp" },
+            { id: "frank", name: "Victor", imageCard: "images/hero_frank_card.webp", imageFull: "images/hero_frank_card.webp" }, 
+            { id: "ghost", name: "Ghost", imageCard: "images/hero_ghost_card.webp", imageFull: "heroes/lady_geist.png" }, // <-- ИСПРАВЛЕНО
+            { id: "gigawatt", name: "Seven", imageCard: "images/hero_gigawatt_card.webp", imageFull: "images/hero_gigawatt_card.webp" }, 
+            { id: "haze", name: "Haze", imageCard: "images/hero_haze_card.webp", imageFull: "heroes/haze.png" }, // <-- ИСПРАВЛЕНО
+            { id: "hornet", name: "Vindicta", imageCard: "images/hero_hornet_card.webp", imageFull: "images/hero_hornet_card.webp" }, 
+            { id: "inferno", name: "Infernus", imageCard: "images/hero_inferno_card.webp", imageFull: "heroes/infernus.png" }, // <-- ИСПРАВЛЕНО
+            { id: "kelvin", name: "Kelvin", imageCard: "images/hero_kelvin_card.webp", imageFull: "heroes/kelvin.png" }, // <-- ИСПРАВЛЕНО
+            { id: "krill", name: "Mo & Krill", imageCard: "images/hero_krill_card.webp", imageFull: "images/hero_krill_card.webp" },
+            { id: "lash", name: "Lash", imageCard: "images/hero_lash_card.webp", imageFull: "heroes/lash.png" }, // <-- ИСПРАВЛЕНО
+            { id: "magician", name: "Sinclair", imageCard: "images/hero_magician_card.webp", imageFull: "images/hero_magician_card.webp" }, 
+            { id: "mirage", name: "Mirage", imageCard: "images/hero_mirage_card.webp", imageFull: "images/hero_mirage_card.webp" },
+            { id: "nano", name: "Calico", imageCard: "images/hero_nano_card.webp", imageFull: "heroes/calico.png" },
+            { id: "necro", name: "Graves", imageCard: "images/hero_necro_card.webp", imageFull: "heroes/graves.png" }, // <-- ИСПРАВЛЕНО
+            { id: "nurse", name: "Nurse Harrow", imageCard: "images/hero_nurse_card.webp", imageFull: "images/hero_nurse_card.webp" },
+            { id: "orion", name: "Grey Talon", imageCard: "images/hero_orion_card.webp", imageFull: "heroes/grey_talon.png" }, // <-- ИСПРАВЛЕНО
+            { id: "priest", name: "Venator", imageCard: "images/hero_priest_card.webp", imageFull: "images/hero_priest_card.webp" },
+            { id: "punkgoat", name: "Billy", imageCard: "images/hero_punkgoat_card.webp", imageFull: "heroes/billy.png" }, 
+            { id: "ratking", name: "Rat King", imageCard: "images/hero_ratking_card.webp", imageFull: "images/hero_ratking_card.webp" },
+            { id: "shiv", name: "Shiv", imageCard: "images/hero_shiv_card.webp", imageFull: "images/hero_shiv_card.webp" },
+            { id: "synth", name: "Pocket", imageCard: "images/hero_synth_card.webp", imageFull: "images/hero_synth_card.webp" },
+            { id: "tengu", name: "Tengu", imageCard: "images/hero_tengu_card.webp", imageFull: "heroes/ivy.png" }, // <-- ИСПРАВЛЕНО
+            { id: "unicorn", name: "Celeste", imageCard: "images/hero_unicorn_card.webp", imageFull: "heroes/celeste.png" }, 
+            { id: "vampirebat", name: "Mina", imageCard: "images/hero_vampirebat_card.webp", imageFull: "images/hero_vampirebat_card.webp" },
+            { id: "viper", name: "Vyper", imageCard: "images/hero_viper_card.webp", imageFull: "images/hero_viper_card.webp" },
+            { id: "viscous", name: "Viscous", imageCard: "images/hero_viscous_card.webp", imageFull: "images/hero_viscous_card.webp" },
+            { id: "warden", name: "Warden", imageCard: "images/hero_warden_card.webp", imageFull: "images/hero_warden_card.webp" },
+            { id: "werewolf", name: "Werewolf", imageCard: "images/hero_werewolf_card.webp", imageFull: "images/hero_werewolf_card.webp" },
+            { id: "wraith", name: "Wraith", imageCard: "images/hero_wraith_card.webp", imageFull: "images/hero_wraith_card.webp" },
+            { id: "yamato", name: "Yamato", imageCard: "images/hero_yamato_card.webp", imageFull: "images/hero_yamato_card.webp" }
+        ];
 
-    const DIALOGUES_DB = [
-        { hero1: "atlas", text1: "Я слышал, ты разбираешься в темных делах. Мне нужно найти одну книгу.", hero2: "magician", text2: "Книгу? Или то, что в ней спрятано, детектив? Мои услуги стоят недешево." },
-        { hero1: "haze", text1: "Ты видел, куда он побежал?", hero2: "hornet", text2: "С небес все кажутся одинаково маленькими. Но он направился в переулок." }
-    ];
+        const DIALOGUES_DB = [
+            { hero1: "atlas", text1: "Я слышал, ты разбираешься в темных делах. Мне нужно найти одну книгу.", hero2: "magician", text2: "Книгу? Или то, что в ней спрятано, детектив? Мои услуги стоят недешево." }
+        ];
 
-    // --- Состояние игры ---
-    let allHeroes = TEST_MODE ? HEROES_DB.filter(h => h.imageFull !== h.imageCard) : [...HEROES_DB];
-    let availableHeroes = []; 
-    let targetHero = null; 
-    let currentDialogue = null;
-    let guessedHero1 = false;
-    let guessedHero2 = false;
-    
-    let currentGameMode = 'splash';
-    let maxRounds = 10;
-    let maxAttempts = 6;
-    let currentRound = 1;
-    let score = 0;
+        let allHeroes = TEST_MODE ? HEROES_DB.filter(h => h.imageFull !== h.imageCard) : [...HEROES_DB];
+        let availableHeroes = []; 
+        let targetHero = null; 
+        
+        let currentGameMode = 'splash';
+        let maxRounds = 5;
+        let maxAttempts = 6;
+        let currentRound = 1;
+        
+        let totalScore = 0;
+        let roundScore = 0;
+        let timeLeft = 60;
+        let timerInterval = null;
+        let roundActive = false;
+        let startTime = 0;
+        let timeTaken = 0;
+        let history = []; 
 
-    let attempts = 0;
-    let gameOver = false;
-    
-    let currentZoom = 1.0; 
-    let currentBlur = 20; 
-    let focusX = 0; 
-    let focusY = 0;
+        let attempts = 0;
+        let gameOver = false;
+        
+        let currentZoom = 1.0; 
+        let currentBlur = 20; 
+        let focusX = 0; 
+        let focusY = 0;
 
-    // --- DOM Элементы ---
-    const menuScreen = document.getElementById('menu-screen');
-    const lobbyScreen = document.getElementById('lobby-screen');
-    const gameScreen = document.getElementById('game-screen');
-    
-    const usernameInput = document.getElementById('username-input');
-    const modeDisplay = document.getElementById('mode-display');
-    const modeSingleCard = document.getElementById('mode-single');
-    
-    const lobbyUsername = document.getElementById('lobby-username');
-    const displayNickname = document.getElementById('display-nickname');
-    const roundInfo = document.getElementById('round-info');
-    const attemptsInfo = document.getElementById('attempts-info');
-    
-    const imageEl = document.getElementById('hero-image');
-    const quoteContainer = document.getElementById('quote-container');
-    
-    const dialogText1 = document.getElementById('dialog-text-1');
-    const dialogAuthor1 = document.getElementById('dialog-author-1');
-    const dialogText2 = document.getElementById('dialog-text-2');
-    const dialogAuthor2 = document.getElementById('dialog-author-2');
-    
-    const gameMessage = document.getElementById('game-message');
-    const heroSelector = document.getElementById('hero-selector');
+        let isDailyChallenge = false;
 
-    // --- Логика ---
-    function selectMode(mode) {
-        modeDisplay.value = "Одиночная игра";
-        modeSingleCard.classList.add('active');
-        document.getElementById('start-game-btn').textContent = "Перейти в лобби →";
-    }
+        let isCoopMode = false;
+        let coopPlayers = [];
+        let coopRounds = [];
+        let coopCurrentPlayerIndex = 0;
+        let coopTurnResolved = false;
 
-    function goToLobby() {
-        if (modeDisplay.value !== "Одиночная игра") {
-            alert("Сначала выберите 'Одиночная игра' в TIER 1!");
-            return;
-        }
-        const username = usernameInput.value.trim() || 'Аноним';
-        localStorage.setItem('dl_guesser_username', username);
-        lobbyUsername.textContent = username;
-        displayNickname.textContent = username;
-        menuScreen.style.display = 'none';
-        lobbyScreen.style.display = 'block';
-    }
+        const menuScreen = document.getElementById('menu-screen');
+        const lobbyScreen = document.getElementById('lobby-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const resultsScreen = document.getElementById('results-screen');
+        const endScreen = document.getElementById('end-screen');
+        const coopSetupScreen = document.getElementById('coop-setup-screen');
+        
+        const usernameInput = document.getElementById('username-input');
+        const lobbyUsername = document.getElementById('lobby-username');
+        const displayNickname = document.getElementById('display-nickname');
+        
+        const roundInfo = document.getElementById('round-info');
+        const attemptsInfo = document.getElementById('attempts-info');
+        const timerDisplay = document.getElementById('timer-display');
+        const countdownOverlay = document.getElementById('countdown-overlay');
+        
+        const imageEl = document.getElementById('hero-image');
+        const quoteContainer = document.getElementById('quote-container');
+        const dialogText1 = document.getElementById('dialog-text-1');
+        const dialogAuthor1 = document.getElementById('dialog-author-1');
+        const dialogText2 = document.getElementById('dialog-text-2');
+        const dialogAuthor2 = document.getElementById('dialog-author-2');
+        
+        const gameMessage = document.getElementById('game-message');
+        const heroSelector = document.getElementById('hero-selector');
 
-    function backToMenu() {
-        lobbyScreen.style.display = 'none';
-        menuScreen.style.display = 'block';
-    }
+        const playerTurnOverlay = document.getElementById('player-turn-overlay');
+        const turnNameEl = document.getElementById('turn-name');
 
-    function startMatch() {
-        currentGameMode = document.getElementById('setting-gamemode').value;
-        maxRounds = parseInt(document.getElementById('setting-rounds').value) || 10;
-        maxAttempts = parseInt(document.getElementById('setting-attempts').value) || 6;
-        currentRound = 1;
-        score = 0;
-        availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
-        lobbyScreen.style.display = 'none';
-        gameScreen.style.display = 'flex';
-        initGame();
-    }
+        window.addEventListener('DOMContentLoaded', () => {
+            const splashScreen = document.getElementById('splash-screen');
+            function hideSplash() {
+                splashScreen.classList.add('hidden');
+                window.removeEventListener('keydown', hideSplash);
+                window.removeEventListener('click', hideSplash);
+            }
+            window.addEventListener('keydown', hideSplash);
+            window.addEventListener('click', hideSplash);
 
-    function backToLobby() {
-        gameScreen.style.display = 'none';
-        lobbyScreen.style.display = 'block';
-    }
+            const savedName = localStorage.getItem('dl_guesser_username');
+            if (savedName) usernameInput.value = savedName;
 
-    function initGame() {
-        renderHeroSelector();
-        startNewRound();
-    }
-
-    function renderHeroSelector() {
-        heroSelector.innerHTML = ''; 
-        const shuffledHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
-        shuffledHeroes.forEach(hero => {
-            const btn = document.createElement('button');
-            btn.className = 'hero-btn';
-            btn.dataset.name = hero.name;
-            btn.dataset.id = hero.id;
-            btn.onclick = () => handleGuess(hero);
-            const img = document.createElement('img');
-            img.src = hero.imageCard;
-            btn.appendChild(img);
-            heroSelector.appendChild(btn);
+            checkDailyStatus();
         });
-    }
 
-    function startNewRound() {
-        if (currentRound > maxRounds) { endGame(); return; }
-        if (availableHeroes.length === 0) { availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5); }
-        targetHero = availableHeroes.pop();
-
-        gameOver = false;
-        attempts = 0;
-        guessedHero1 = false;
-        guessedHero2 = false;
-
-        roundInfo.textContent = `${currentRound} / ${maxRounds}`;
-        attemptsInfo.textContent = `0 / ${maxAttempts}`;
-        gameMessage.textContent = '';
-        gameMessage.className = '';
-
-        imageEl.style.transition = 'none';
-        imageEl.style.transform = 'scale(1) translate(0%, 0%)';
-        imageEl.style.filter = 'none';
-        imageEl.style.imageRendering = 'auto';
-
-        if (currentGameMode === 'splash') {
-            imageEl.style.display = 'block';
-            quoteContainer.style.display = 'none';
+        function checkDailyStatus() {
+            const today = new Date().toDateString();
+            const lastPlayed = localStorage.getItem('dl_daily_played');
             
-            currentZoom = 10.0; // Увеличили до 10
-            
-            // Теперь смещение работает и по вертикали, так как object-fit: cover
-            focusX = Math.floor(Math.random() * 40) - 20; 
-            focusY = Math.floor(Math.random() * 40) - 20;
-            
-            imageEl.src = targetHero.imageFull;
-            imageEl.style.objectPosition = 'center center';
+            const dailyDesc = document.getElementById('daily-desc');
+            const dailyBtnText = document.getElementById('daily-btn-text');
 
-            setTimeout(() => {
-                imageEl.style.transition = 'all 0.5s ease'; 
-                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
-            }, 50);
-
-        } else if (currentGameMode === 'pixels') {
-            imageEl.style.display = 'block';
-            quoteContainer.style.display = 'none';
-            
-            currentZoom = 2.5; 
-            currentBlur = 30; // Начинаем с сильного размытия
-            
-            focusX = Math.floor(Math.random() * 40) - 20;
-            focusY = Math.floor(Math.random() * 40) - 20;
-            
-            imageEl.src = targetHero.imageFull;
-            imageEl.style.objectPosition = 'center center';
-            
-            applyPixelation(currentBlur);
-
-            setTimeout(() => {
-                imageEl.style.transition = 'all 0.5s ease';
-                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
-            }, 50);
-
-        } else if (currentGameMode === 'quotes') {
-            imageEl.style.display = 'none';
-            quoteContainer.style.display = 'flex';
-            currentDialogue = DIALOGUES_DB[Math.floor(Math.random() * DIALOGUES_DB.length)];
-            dialogAuthor1.textContent = `— Неизвестный 1`;
-            dialogAuthor1.style.color = '#888';
-            dialogAuthor2.textContent = `— Неизвестный 2`;
-            dialogAuthor2.style.color = '#888';
-            dialogText1.textContent = `"${currentDialogue.text1}"`;
-            dialogText2.textContent = `"${currentDialogue.text2}"`;
+            if (lastPlayed === today) {
+                dailyDesc.textContent = "Вы уже играли сегодня. Посмотреть итоги.";
+                dailyBtnText.textContent = "Итоги";
+            } else {
+                dailyDesc.textContent = "Один герой для всех. 6 попыток.";
+                dailyBtnText.textContent = "Играть →";
+            }
         }
 
-        document.querySelectorAll('.hero-btn').forEach(btn => {
-            btn.disabled = false;
-            btn.style.borderColor = '#333';
-            btn.style.opacity = '1';
-        });
-    }
+        function seededRandom(seed) {
+            var x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
 
-    function applyPixelation(blurValue) {
-        imageEl.style.filter = `blur(${blurValue}px) contrast(2)`;
-        imageEl.style.imageRendering = 'pixelated';
-    }
+        function startDailyChallenge() {
+            const today = new Date().toDateString();
+            const lastPlayed = localStorage.getItem('dl_daily_played');
+            const dailyHistory = JSON.parse(localStorage.getItem('dl_daily_history') || '[]');
 
-    function handleGuess(guessedHero) {
-        if (gameOver) return;
-
-        if (currentGameMode === 'quotes') {
-            // ... (логика диалогов без изменений) ...
-            if (guessedHero.id === currentDialogue.hero1 && !guessedHero1) {
-                guessedHero1 = true;
-                dialogAuthor1.textContent = `— ${guessedHero.name}`;
-                dialogAuthor1.style.color = 'var(--accent-gold)';
-                const btn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
-                if(btn) { btn.style.borderColor = 'var(--accent-green)'; btn.disabled = true; }
-                checkDialogueWin();
-                return;
-            } else if (guessedHero.id === currentDialogue.hero2 && !guessedHero2) {
-                guessedHero2 = true;
-                dialogAuthor2.textContent = `— ${guessedHero.name}`;
-                dialogAuthor2.style.color = 'var(--accent-gold)';
-                const btn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
-                if(btn) { btn.style.borderColor = 'var(--accent-green)'; btn.disabled = true; }
-                checkDialogueWin();
-                return;
-            } else if (guessedHero.id === currentDialogue.hero1 || guessedHero.id === currentDialogue.hero2) {
+            if (lastPlayed === today && dailyHistory.length > 0) {
+                const username = usernameInput.value.trim() || 'Аноним';
+                displayNickname.textContent = username;
+                isDailyChallenge = true;
+                isCoopMode = false;
+                
+                const avgAttempts = dailyHistory[0].attempts;
+                const score = dailyHistory[0].score;
+                
+                showEndScreen(1, 1, avgAttempts, score, dailyHistory);
                 return;
             }
+
+            isDailyChallenge = true;
+            isCoopMode = false;
             
-            attempts++;
-            attemptsInfo.textContent = `${attempts} / ${maxAttempts}`;
-            const wrongBtn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
-            if(wrongBtn) { wrongBtn.style.borderColor = '#c62828'; wrongBtn.disabled = true; }
-            gameMessage.textContent = `Неверно, это не ${guessedHero.name}.`;
-            gameMessage.className = 'error';
-            if (attempts >= maxAttempts) {
-                gameOver = true;
-                dialogAuthor1.textContent = `— ${allHeroes.find(h => h.id === currentDialogue.hero1).name}`;
-                dialogAuthor1.style.color = 'var(--accent-gold)';
-                dialogAuthor2.textContent = `— ${allHeroes.find(h => h.id === currentDialogue.hero2).name}`;
-                dialogAuthor2.style.color = 'var(--accent-gold)';
-                gameMessage.textContent = `Попытки кончились!`;
-                document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
-                setTimeout(() => { currentRound++; startNewRound(); }, 3000);
+            const dateSeed = today.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+            const modes = ['splash', 'pixels', 'quotes'];
+            currentGameMode = modes[Math.floor(seededRandom(dateSeed) * modes.length)];
+            
+            const randomHeroIndex = Math.floor(seededRandom(dateSeed + 1) * allHeroes.length);
+            const dailyHero = allHeroes[randomHeroIndex];
+
+            maxRounds = 1;
+            maxAttempts = 6;
+            currentRound = 1;
+            totalScore = 0;
+            history = [];
+            
+            const username = usernameInput.value.trim() || 'Аноним';
+            displayNickname.textContent = username;
+
+            menuScreen.style.display = 'none';
+            gameScreen.style.display = 'flex';
+
+            targetHero = dailyHero;
+            availableHeroes = [dailyHero]; 
+
+            renderHeroSelector();
+            startNewRound();
+        }
+
+        function selectMode(mode) {
+            isDailyChallenge = false;
+            isCoopMode = false;
+
+            if (mode === 'create') { alert('Создание лобби в разработке!'); return; } 
+            if (mode === 'join') { alert('Присоединение к лобби в разработке!'); return; } 
+            if (mode === 'coop') { openCoopSetup(); return; }
+
+            // single
+            const username = usernameInput.value.trim() || 'Аноним';
+            localStorage.setItem('dl_guesser_username', username);
+            
+            lobbyUsername.textContent = username;
+            displayNickname.textContent = username;
+            document.getElementById('lobby-title-text').textContent = "Одиночная игра";
+            
+            menuScreen.style.display = 'none';
+            lobbyScreen.style.display = 'block';
+        }
+
+        function openCoopSetup() {
+            menuScreen.style.display = 'none';
+            coopSetupScreen.style.display = 'block';
+
+            document.querySelectorAll('.coop-count-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector('.coop-count-btn[data-count="2"]').classList.add('active');
+            rebuildCoopNameInputs(2);
+
+            document.querySelectorAll('.coop-count-btn').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('.coop-count-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    rebuildCoopNameInputs(parseInt(btn.dataset.count));
+                };
+            });
+        }
+
+        function rebuildCoopNameInputs(count) {
+            const container = document.getElementById('coop-names-list');
+            container.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const row = document.createElement('div');
+                row.className = 'coop-name-row';
+                row.innerHTML = `
+                    <div class="num">${i + 1}</div>
+                    <input type="text" placeholder="Игрок ${i + 1}" maxlength="15" data-coop-name-index="${i}">
+                `;
+                container.appendChild(row);
             }
-            return;
         }
 
-        // Победа
-        if (guessedHero.id === targetHero.id) {
-            gameOver = true;
-            score++;
-            imageEl.style.transition = 'all 0.5s ease';
-            imageEl.style.transform = 'scale(1) translate(0%, 0%)';
-            imageEl.style.filter = 'none';
-            imageEl.style.imageRendering = 'auto'; 
-            gameMessage.textContent = `Правильно! Это ${targetHero.name}!`;
-            gameMessage.className = 'success';
-            document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
-            setTimeout(() => { currentRound++; startNewRound(); }, 2500);
-            return;
+        function startCoopMatch() {
+            const nameInputs = document.querySelectorAll('#coop-names-list input');
+            coopPlayers = [];
+            nameInputs.forEach((inp, idx) => {
+                const name = inp.value.trim() || `Игрок ${idx + 1}`;
+                coopPlayers.push({ name: name, totalScore: 0, rounds: [] });
+            });
+
+            if (coopPlayers.length < 2) { alert('Нужно минимум 2 игрока'); return; }
+
+            isCoopMode = true;
+            isDailyChallenge = false;
+
+            currentGameMode = document.getElementById('coop-setting-gamemode').value;
+            maxRounds = parseInt(document.getElementById('coop-setting-rounds').value) || 5;
+            maxAttempts = parseInt(document.getElementById('coop-setting-attempts').value) || 6;
+            currentRound = 1;
+            totalScore = 0;
+            history = [];
+            coopRounds = [];
+            coopCurrentPlayerIndex = 0;
+            coopTurnResolved = false;
+            availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
+
+            coopSetupScreen.style.display = 'none';
+            gameScreen.style.display = 'flex';
+
+            renderHeroSelector();
+            startCoopTurn();
         }
 
-        // Ошибка
-        attempts++;
-        attemptsInfo.textContent = `${attempts} / ${maxAttempts}`;
-        const wrongBtn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
-        if(wrongBtn) { wrongBtn.style.borderColor = '#c62828'; wrongBtn.disabled = true; }
+        function startCoopTurn() {
+            const player = coopPlayers[coopCurrentPlayerIndex];
+            turnNameEl.textContent = player.name;
+            playerTurnOverlay.classList.add('active');
+            gameMessage.textContent = '';
+        }
 
-        gameMessage.textContent = `Неверно, это не ${guessedHero.name}.`;
-        gameMessage.className = 'error';
+        function dismissTurnOverlay() {
+            playerTurnOverlay.classList.remove('active');
+            startNewRound();
+        }
 
-        if (attempts >= maxAttempts) {
-            gameOver = true;
+        function startNewRound() {
+            if (isCoopMode) {
+                if (currentRound > maxRounds) { finishCoopMatch(); return; }
+
+                if (availableHeroes.length === 0) availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
+                targetHero = availableHeroes.pop();
+
+                gameOver = false;
+                attempts = 0;
+                roundScore = 0;
+                roundActive = false;
+                timeTaken = 0;
+                coopTurnResolved = false;
+
+                displayNickname.textContent = coopPlayers[coopCurrentPlayerIndex].name;
+                roundInfo.textContent = `${currentRound} / ${maxRounds} (ход ${coopCurrentPlayerIndex + 1}/${coopPlayers.length})`;
+                attemptsInfo.textContent = `0 / ${maxAttempts}`;
+                gameMessage.textContent = '';
+                timerDisplay.textContent = `01:00`;
+                timerDisplay.style.color = 'var(--danger-red)';
+
+                imageEl.style.transition = 'none';
+                imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+                imageEl.style.filter = 'none';
+                imageEl.style.imageRendering = 'auto';
+
+                if (currentGameMode === 'splash') {
+                    imageEl.style.display = 'block'; quoteContainer.style.display = 'none';
+                    currentZoom = 10.0;
+                    focusX = Math.floor(Math.random() * 40) - 20; focusY = Math.floor(Math.random() * 40) - 20;
+                    imageEl.src = targetHero.imageFull; imageEl.style.objectPosition = 'center center';
+                    imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                    void imageEl.offsetHeight; 
+                    imageEl.style.transition = 'all 0.5s ease'; 
+                } else if (currentGameMode === 'pixels') {
+                    imageEl.style.display = 'block'; quoteContainer.style.display = 'none';
+                    currentZoom = 2.5; currentBlur = 30; 
+                    focusX = Math.floor(Math.random() * 40) - 20; focusY = Math.floor(Math.random() * 40) - 20;
+                    imageEl.src = targetHero.imageFull; imageEl.style.objectPosition = 'center center';
+                    applyPixelation(currentBlur);
+                    imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                    void imageEl.offsetHeight; 
+                    imageEl.style.transition = 'all 0.5s ease';
+                } else if (currentGameMode === 'quotes') {
+                    imageEl.style.display = 'none'; quoteContainer.style.display = 'flex';
+                    const quote = DIALOGUES_DB[0]; 
+                    dialogAuthor1.textContent = `— Неизвестный 1`; dialogAuthor1.style.color = '#888';
+                    dialogAuthor2.textContent = `— Неизвестный 2`; dialogAuthor2.style.color = '#888';
+                    dialogText1.textContent = `"${quote.text1}"`; dialogText2.textContent = `"${quote.text2}"`;
+                }
+
+                document.querySelectorAll('.hero-btn').forEach(btn => {
+                    btn.disabled = false; btn.classList.remove('wrong'); btn.style.borderColor = '#333'; btn.style.opacity = '1';
+                });
+
+                let countdown = 3;
+                countdownOverlay.style.display = 'flex';
+                countdownOverlay.textContent = countdown;
+
+                const countdownInterval = setInterval(() => {
+                    countdown--;
+                    if (countdown > 0) {
+                        countdownOverlay.textContent = countdown;
+                    } else {
+                        clearInterval(countdownInterval);
+                        countdownOverlay.style.display = 'none';
+                        roundActive = true;
+                        startTime = Date.now();
+                        startTimer();
+                    }
+                }, 1000);
+                return;
+            }
+
+            // ===== ОДИНОЧНЫЙ РЕЖИМ =====
+            if (currentRound > maxRounds) { 
+                let guessedCount = history.filter(h => h.score > 0).length;
+                let totalAttempts = history.reduce((sum, h) => sum + h.guesses.filter(g => !g.isCorrect).length + 1, 0);
+                let avgAttempts = totalAttempts / maxRounds;
+                showEndScreen(guessedCount, maxRounds, avgAttempts, totalScore, history);
+                return; 
+            }
+            
+            if (!isDailyChallenge) {
+                if (availableHeroes.length === 0) availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
+                targetHero = availableHeroes.pop();
+            }
+
+            gameOver = false;
+            attempts = 0;
+            roundScore = 0;
+            roundActive = false;
+            timeTaken = 0;
+            
+            roundInfo.textContent = `${currentRound} / ${maxRounds}`;
+            attemptsInfo.textContent = `0 / ${maxAttempts}`;
+            gameMessage.textContent = '';
+            timerDisplay.textContent = `01:00`;
+            timerDisplay.style.color = 'var(--danger-red)';
+            
+            imageEl.style.transition = 'none';
             imageEl.style.transform = 'scale(1) translate(0%, 0%)';
             imageEl.style.filter = 'none';
             imageEl.style.imageRendering = 'auto';
-            gameMessage.textContent = `Попытки кончились! Это был ${targetHero.name}.`;
-            gameMessage.className = 'error';
-            document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
-            setTimeout(() => { currentRound++; startNewRound(); }, 3000);
-        } else {
+
             if (currentGameMode === 'splash') {
-                // Более заметное отдаление
-                currentZoom = Math.max(1, currentZoom - (9.0 / maxAttempts)); 
+                imageEl.style.display = 'block'; quoteContainer.style.display = 'none';
+                currentZoom = 10.0;
+                focusX = Math.floor(Math.random() * 40) - 20; focusY = Math.floor(Math.random() * 40) - 20;
+                imageEl.src = targetHero.imageFull; imageEl.style.objectPosition = 'center center';
                 imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                void imageEl.offsetHeight; 
+                imageEl.style.transition = 'all 0.5s ease'; 
             } else if (currentGameMode === 'pixels') {
-                // Пиксели уменьшаются (blur падает), и зум отдаляется
-                currentBlur = Math.max(2, currentBlur - (28 / maxAttempts));
-                currentZoom = Math.max(1, currentZoom - (1.5 / maxAttempts));
-                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                imageEl.style.display = 'block'; quoteContainer.style.display = 'none';
+                currentZoom = 2.5; currentBlur = 30; 
+                focusX = Math.floor(Math.random() * 40) - 20; focusY = Math.floor(Math.random() * 40) - 20;
+                imageEl.src = targetHero.imageFull; imageEl.style.objectPosition = 'center center';
                 applyPixelation(currentBlur);
+                imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                void imageEl.offsetHeight; 
+                imageEl.style.transition = 'all 0.5s ease';
+            } else if (currentGameMode === 'quotes') {
+                imageEl.style.display = 'none'; quoteContainer.style.display = 'flex';
+                const quote = DIALOGUES_DB[0]; 
+                dialogAuthor1.textContent = `— Неизвестный 1`; dialogAuthor1.style.color = '#888';
+                dialogAuthor2.textContent = `— Неизвестный 2`; dialogAuthor2.style.color = '#888';
+                dialogText1.textContent = `"${quote.text1}"`; dialogText2.textContent = `"${quote.text2}"`;
+            }
+
+            document.querySelectorAll('.hero-btn').forEach(btn => {
+                btn.disabled = false; btn.classList.remove('wrong'); btn.style.borderColor = '#333'; btn.style.opacity = '1';
+            });
+
+            let countdown = 3;
+            countdownOverlay.style.display = 'flex';
+            countdownOverlay.textContent = countdown;
+
+            const countdownInterval = setInterval(() => {
+                countdown--;
+                if (countdown > 0) {
+                    countdownOverlay.textContent = countdown;
+                } else {
+                    clearInterval(countdownInterval);
+                    countdownOverlay.style.display = 'none';
+                    roundActive = true;
+                    startTime = Date.now();
+                    startTimer();
+                }
+            }, 1000);
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timeLeft = 60;
+            
+            timerInterval = setInterval(() => {
+                if (!roundActive) return;
+                timeLeft--;
+                
+                const mins = Math.floor(timeLeft / 60);
+                const secs = timeLeft % 60;
+                timerDisplay.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+
+                if (timeLeft <= 10) timerDisplay.style.color = '#ff8c00';
+                else timerDisplay.style.color = 'var(--danger-red)';
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function handleTimeOut() {
+            if (gameOver) return;
+            gameOver = true;
+            roundActive = false;
+            
+            imageEl.style.transition = 'all 0.5s ease';
+            imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+            imageEl.style.filter = 'none';
+            imageEl.style.imageRendering = 'auto';
+            
+            gameMessage.textContent = `Время вышло! Это был ${targetHero.name}.`;
+            gameMessage.className = 'error';
+            
+            document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+            
+            timeTaken = 60;
+            roundScore = 0;
+
+            if (isCoopMode) {
+                resolveCoopTurn(false, 0, 60);
+                return;
+            }
+
+            totalScore += roundScore;
+            history.push({ round: currentRound, guesses: [{heroId: targetHero.id, heroName: targetHero.name, isCorrect: true}], score: roundScore, time: timeTaken });
+
+            setTimeout(() => {
+                if (isDailyChallenge) {
+                    let guessedCount = history.filter(h => h.score > 0).length;
+                    let totalAttempts = history.reduce((sum, h) => sum + h.guesses.filter(g => !g.isCorrect).length + 1, 0);
+                    let avgAttempts = totalAttempts / maxRounds;
+                    showEndScreen(guessedCount, maxRounds, avgAttempts, totalScore, history);
+                } else {
+                    showResults();
+                }
+            }, 2000);
+        }
+
+        function applyPixelation(blurValue) {
+            imageEl.style.filter = `blur(${blurValue}px) contrast(2)`;
+            imageEl.style.imageRendering = 'pixelated';
+        }
+
+        function calculateScore() {
+            if (timeLeft <= 0) return 0;
+            
+            const timeSpent = (Date.now() - startTime) / 1000;
+            timeTaken = timeSpent;
+            
+            let timeBonus = 100;
+            if (timeSpent > 15) {
+                const penalty = (timeSpent - 15) * (50 / 45); 
+                timeBonus = Math.max(50, 100 - penalty);
+            }
+            
+            const attemptPenalty = (attempts - 1) * 10;
+            let totalMultiplier = Math.max(10, timeBonus - attemptPenalty);
+            
+            const basePoints = 100;
+            return Math.round(basePoints * (totalMultiplier / 100));
+        }
+
+        function resolveCoopTurn(guessed, score, time) {
+            if (coopTurnResolved) return;
+            coopTurnResolved = true;
+
+            const player = coopPlayers[coopCurrentPlayerIndex];
+            player.totalScore += score;
+            player.rounds.push({
+                round: currentRound,
+                heroId: targetHero.id,
+                score: score,
+                attempts: attempts,
+                time: time,
+                guessed: guessed
+            });
+
+            gameScreen.style.display = 'none';
+            showCoopTurnResults(guessed, score, time);
+        }
+
+        function showCoopTurnResults(guessed, score, time) {
+            resultsScreen.style.display = 'flex';
+            gameScreen.style.display = 'none';
+
+            document.getElementById('results-title').textContent = `Раунд ${currentRound} — ${coopPlayers[coopCurrentPlayerIndex].name}`;
+            document.getElementById('results-footer-text').textContent = 'Передайте устройство следующему игроку';
+            document.getElementById('next-round-btn').style.display = 'block';
+
+            document.getElementById('result-hero-img').src = targetHero.imageFull;
+            document.getElementById('result-hero-name').textContent = targetHero.name;
+
+            const tbody = document.getElementById('results-tbody');
+            tbody.innerHTML = '';
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="font-weight: bold; color: var(--accent-gold);">${coopCurrentPlayerIndex + 1}</td>
+                <td style="font-weight: bold;">${coopPlayers[coopCurrentPlayerIndex].name}</td>
+                <td>${time.toFixed(1)}с</td>
+                <td>${attempts}</td>
+                <td class="player-score">+${score}</td>
+            `;
+            tbody.appendChild(tr);
+
+            rebuildCoopRounds();
+            renderCoopHistory(document.getElementById('history-list'));
+        }
+
+        function rebuildCoopRounds() {
+            coopRounds = [];
+            for (let r = 1; r <= maxRounds; r++) {
+                const playerResults = [];
+                coopPlayers.forEach((p, pi) => {
+                    const pr = p.rounds.find(x => x.round === r);
+                    if (pr) {
+                        playerResults.push({
+                            playerIndex: pi,
+                            score: pr.score,
+                            attempts: pr.attempts,
+                            time: pr.time,
+                            guessed: pr.guessed,
+                            heroId: pr.heroId
+                        });
+                    }
+                });
+                if (playerResults.length > 0) {
+                    coopRounds.push({
+                        round: r,
+                        heroId: playerResults[0].heroId,
+                        playerResults: playerResults
+                    });
+                }
             }
         }
-    }
-    
-    function checkDialogueWin() {
-        if (guessedHero1 && guessedHero2) {
-            gameOver = true;
-            score++;
-            gameMessage.textContent = `Правильно! Диалог между ${allHeroes.find(h => h.id === currentDialogue.hero1).name} и ${allHeroes.find(h => h.id === currentDialogue.hero2).name}!`;
-            gameMessage.className = 'success';
-            document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
-            setTimeout(() => { currentRound++; startNewRound(); }, 3000);
-        } else {
-            gameMessage.textContent = `Один из них угадан! Кто второй?`;
-            gameMessage.className = 'success';
+
+        function renderCoopHistory(container) {
+            container.innerHTML = '';
+            coopRounds.forEach(roundObj => {
+                const row = document.createElement('div');
+                row.className = 'history-item-row';
+                let heroesHtml = '';
+                roundObj.playerResults.forEach(pr => {
+                    const hero = HEROES_DB.find(h => h.id === roundObj.heroId);
+                    if (!hero) return;
+                    const imgClass = pr.guessed ? 'correct' : 'wrong';
+                    heroesHtml += `<img src="${hero.imageCard}" class="history-hero-img ${imgClass}" title="${coopPlayers[pr.playerIndex].name}: +${pr.score}">`;
+                });
+                row.innerHTML = `
+                    <div class="history-item-header">
+                        <span>Раунд ${roundObj.round}</span>
+                        <span>${heroesHtml || '—'}</span>
+                    </div>
+                    <div style="font-size:13px; color:#aaa;">
+                        ${roundObj.playerResults.map(pr => `${coopPlayers[pr.playerIndex].name}: +${pr.score}`).join(' · ')}
+                    </div>
+                `;
+                container.appendChild(row);
+            });
         }
-    }
 
-    function endGame() {
-        gameMessage.textContent = `Матч завершен! Вы угадали ${score} из ${maxRounds} раундов.`;
-        gameMessage.className = 'success';
-        imageEl.style.display = 'none';
-        quoteContainer.style.display = 'none';
-        heroSelector.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px;">Игра окончена. Возвращайтесь в лобби!</div>';
-    }
+        function handleGuess(guessedHero) {
+            if (gameOver || !roundActive) return;
 
-    window.addEventListener('DOMContentLoaded', () => {
-        const savedName = localStorage.getItem('dl_guesser_username');
-        if (savedName) usernameInput.value = savedName;
-    });
-</script>
+            if (isCoopMode) {
+                if (guessedHero.id === targetHero.id) {
+                    gameOver = true;
+                    roundActive = false;
+                    clearInterval(timerInterval);
+                    roundScore = calculateScore();
+
+                    imageEl.style.transition = 'all 0.5s ease';
+                    imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+                    imageEl.style.filter = 'none';
+                    imageEl.style.imageRendering = 'auto';
+
+                    gameMessage.textContent = `Правильно! Это ${targetHero.name}! +${roundScore} очков`;
+                    gameMessage.className = 'success';
+                    document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+
+                    setTimeout(() => {
+                        resolveCoopTurn(true, roundScore, timeTaken);
+                    }, 1200);
+                    return;
+                }
+
+                attempts++;
+                attemptsInfo.textContent = `${attempts} / ${maxAttempts}`;
+
+                const wrongBtn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
+                if(wrongBtn) { wrongBtn.classList.add('wrong'); wrongBtn.disabled = true; }
+
+                gameMessage.textContent = `Неверно, это не ${guessedHero.name}.`;
+                gameMessage.className = 'error';
+
+                if (attempts >= maxAttempts) {
+                    gameOver = true;
+                    roundActive = false;
+                    clearInterval(timerInterval);
+
+                    imageEl.style.transition = 'all 0.5s ease';
+                    imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+                    imageEl.style.filter = 'none';
+                    imageEl.style.imageRendering = 'auto';
+
+                    gameMessage.textContent = `Попытки кончились! Это был ${targetHero.name}.`;
+                    gameMessage.className = 'error';
+                    document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+
+                    timeTaken = (Date.now() - startTime) / 1000;
+                    roundScore = 0;
+
+                    setTimeout(() => {
+                        resolveCoopTurn(false, 0, timeTaken);
+                    }, 1500);
+                } else {
+                    if (currentGameMode === 'splash') {
+                        currentZoom = Math.max(1, currentZoom - 2.0); 
+                        imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                    } else if (currentGameMode === 'pixels') {
+                        currentBlur = Math.max(2, currentBlur - 6.0);
+                        currentZoom = Math.max(1, currentZoom - (1.5 / maxAttempts));
+                        imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                        applyPixelation(currentBlur);
+                    }
+                }
+                return;
+            }
+
+            // ОДИНОЧНЫЙ
+            let currentHistory = history.find(h => h.round === currentRound);
+            if (!currentHistory) {
+                currentHistory = { round: currentRound, guesses: [], score: 0, time: 0 };
+                history.push(currentHistory);
+            }
+
+            if (guessedHero.id === targetHero.id) {
+                gameOver = true;
+                roundActive = false;
+                clearInterval(timerInterval);
+                
+                roundScore = calculateScore();
+                totalScore += roundScore;
+                
+                currentHistory.guesses.push({ heroId: guessedHero.id, heroName: guessedHero.name, isCorrect: true });
+                currentHistory.score = roundScore;
+                currentHistory.time = timeTaken;
+
+                imageEl.style.transition = 'all 0.5s ease';
+                imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+                imageEl.style.filter = 'none';
+                imageEl.style.imageRendering = 'auto'; 
+                
+                gameMessage.textContent = `Правильно! Это ${targetHero.name}! +${roundScore} очков`;
+                gameMessage.className = 'success';
+                
+                document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+                
+                if (isDailyChallenge) {
+                    localStorage.setItem('dl_daily_played', new Date().toDateString());
+                    localStorage.setItem('dl_daily_history', JSON.stringify(history));
+                }
+
+                setTimeout(() => {
+                    if (isDailyChallenge) {
+                        let guessedCount = history.filter(h => h.score > 0).length;
+                        let totalAttempts = history.reduce((sum, h) => sum + h.guesses.filter(g => !g.isCorrect).length + 1, 0);
+                        let avgAttempts = totalAttempts / maxRounds;
+                        showEndScreen(guessedCount, maxRounds, avgAttempts, totalScore, history);
+                    } else {
+                        showResults();
+                    }
+                }, 2000);
+                return;
+            }
+
+            attempts++;
+            attemptsInfo.textContent = `${attempts} / ${maxAttempts}`;
+            
+            currentHistory.guesses.push({ heroId: guessedHero.id, heroName: guessedHero.name, isCorrect: false });
+
+            const wrongBtn = document.querySelector(`.hero-btn[data-id="${guessedHero.id}"]`);
+            if(wrongBtn) { wrongBtn.classList.add('wrong'); wrongBtn.disabled = true; }
+
+            gameMessage.textContent = `Неверно, это не ${guessedHero.name}.`;
+            gameMessage.className = 'error';
+
+            if (attempts >= maxAttempts) {
+                gameOver = true;
+                roundActive = false;
+                clearInterval(timerInterval);
+                
+                imageEl.style.transition = 'all 0.5s ease';
+                imageEl.style.transform = 'scale(1) translate(0%, 0%)';
+                imageEl.style.filter = 'none';
+                imageEl.style.imageRendering = 'auto';
+                
+                gameMessage.textContent = `Попытки кончились! Это был ${targetHero.name}.`;
+                gameMessage.className = 'error';
+                
+                document.querySelectorAll('.hero-btn').forEach(btn => btn.disabled = true);
+                
+                timeTaken = (Date.now() - startTime) / 1000;
+                roundScore = 0;
+                totalScore += roundScore;
+                
+                currentHistory.score = roundScore;
+                currentHistory.time = timeTaken;
+                currentHistory.guesses.push({ heroId: targetHero.id, heroName: targetHero.name, isCorrect: true }); 
+
+                if (isDailyChallenge) {
+                    localStorage.setItem('dl_daily_played', new Date().toDateString());
+                    localStorage.setItem('dl_daily_history', JSON.stringify(history));
+                }
+
+                setTimeout(() => {
+                    if (isDailyChallenge) {
+                        let guessedCount = history.filter(h => h.score > 0).length;
+                        let totalAttempts = history.reduce((sum, h) => sum + h.guesses.filter(g => !g.isCorrect).length + 1, 0);
+                        let avgAttempts = totalAttempts / maxRounds;
+                        showEndScreen(guessedCount, maxRounds, avgAttempts, totalScore, history);
+                    } else {
+                        showResults();
+                    }
+                }, 2000);
+            } else {
+                if (currentGameMode === 'splash') {
+                    currentZoom = Math.max(1, currentZoom - 2.0); 
+                    imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                } else if (currentGameMode === 'pixels') {
+                    currentBlur = Math.max(2, currentBlur - 6.0);
+                    currentZoom = Math.max(1, currentZoom - (1.5 / maxAttempts));
+                    imageEl.style.transform = `scale(${currentZoom}) translate(${focusX}%, ${focusY}%)`;
+                    applyPixelation(currentBlur);
+                }
+            }
+        }
+
+        function showResults() {
+            gameScreen.style.display = 'none';
+            resultsScreen.style.display = 'flex';
+
+            document.getElementById('results-title').textContent = "Результаты раунда";
+            document.getElementById('results-footer-text').textContent = "Ожидание готовности...";
+            document.getElementById('next-round-btn').style.display = 'block';
+
+            document.getElementById('result-hero-img').src = targetHero.imageFull;
+            document.getElementById('result-hero-name').textContent = targetHero.name;
+
+            const tbody = document.getElementById('results-tbody');
+            tbody.innerHTML = '';
+            
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="font-weight: bold; color: var(--accent-gold);">1</td>
+                <td style="font-weight: bold;">${displayNickname.textContent}</td>
+                <td>${timeTaken.toFixed(1)}с</td>
+                <td>${attempts}</td>
+                <td class="player-score">+${roundScore}</td>
+            `;
+            tbody.appendChild(tr);
+
+            renderHistory(document.getElementById('history-list'));
+        }
+
+        function renderHistory(container) {
+            container.innerHTML = '';
+            history.forEach(h => {
+                const row = document.createElement('div');
+                row.className = 'history-item-row';
+                
+                let heroesHtml = '';
+                h.guesses.forEach(g => {
+                    const heroImg = HEROES_DB.find(hero => hero.id === g.heroId)?.imageCard || '';
+                    const imgClass = g.isCorrect ? 'correct' : 'wrong';
+                    heroesHtml += `<img src="${heroImg}" class="history-hero-img ${imgClass}" title="${g.heroName}">`;
+                });
+
+                row.innerHTML = `
+                    <div class="history-item-header">
+                        <span>Раунд ${h.round}</span>
+                        <span>+${h.score} очков (${h.time ? h.time.toFixed(0) + 'с' : '---'})</span>
+                    </div>
+                    <div class="history-heroes">
+                        ${heroesHtml}
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function showEndScreen(guessed, total, avgAttempts, score, matchHistory) {
+            gameScreen.style.display = 'none';
+            resultsScreen.style.display = 'none';
+            endScreen.style.display = 'flex';
+
+            const endTableHead = document.getElementById('end-table-head');
+            const endTableBody = document.getElementById('end-table-body');
+            const sidebarList = document.getElementById('end-sidebar-list');
+
+            if (isCoopMode) {
+                document.getElementById('end-mode-title').textContent = "На одном устройстве";
+                document.getElementById('end-mode-hash').textContent = "#COOP";
+                document.getElementById('end-subtitle-text').textContent = "Матч на одном устройстве завершён.";
+
+                endTableHead.innerHTML = `
+                    <tr>
+                        <th>Место</th>
+                        <th>Игрок</th>
+                        <th>Очки</th>
+                    </tr>
+                `;
+                endTableBody.innerHTML = '';
+                const sorted = [...coopPlayers].sort((a,b) => b.totalScore - a.totalScore);
+                sorted.forEach((p, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td style="color: ${idx===0 ? 'var(--accent-gold)' : 'inherit'};">${idx + 1}</td>
+                        <td>${p.name}</td>
+                        <td style="color: var(--accent-green);">${p.totalScore}</td>
+                    `;
+                    endTableBody.appendChild(tr);
+                });
+
+                sidebarList.innerHTML = '';
+                sorted.forEach((p, idx) => {
+                    const div = document.createElement('div');
+                    div.className = 'end-player-info';
+                    div.innerHTML = `
+                        <div class="end-player-avatar">${idx===0?'★':''}</div>
+                        <div>
+                            <div class="end-player-name">${p.name}</div>
+                            <div class="end-player-status">${idx === 0 ? '✓ Победитель' : 'Игрок'}</div>
+                        </div>
+                        <div class="end-player-score">${p.totalScore}</div>
+                    `;
+                    sidebarList.appendChild(div);
+                });
+
+                rebuildCoopRounds();
+                renderCoopHistory(document.getElementById('history-list'));
+                return;
+            }
+
+            document.getElementById('end-mode-title').textContent = isDailyChallenge ? "Загадка дня" : "Одиночная игра";
+            document.getElementById('end-mode-hash').textContent = isDailyChallenge ? "#DAILY" : "#SINGLE";
+            document.getElementById('end-subtitle-text').textContent = isDailyChallenge ? "Загадка дня завершена." : "Одиночный матч завершён.";
+
+            endTableHead.innerHTML = `
+                <tr>
+                    <th>Место</th>
+                    <th>Игрок</th>
+                    <th>Угадано</th>
+                    <th>Ср. попыток</th>
+                    <th>Всего</th>
+                </tr>
+            `;
+            endTableBody.innerHTML = `
+                <tr>
+                    <td style="color: var(--accent-gold);">1</td>
+                    <td>${displayNickname.textContent}</td>
+                    <td>${guessed} / ${total}</td>
+                    <td>${avgAttempts.toFixed(1)}</td>
+                    <td style="color: var(--accent-green);">${score}</td>
+                </tr>
+            `;
+
+            sidebarList.innerHTML = `
+                <div class="end-player-info">
+                    <div class="end-player-avatar">★</div>
+                    <div>
+                        <div class="end-player-name">${displayNickname.textContent}</div>
+                        <div class="end-player-status">✓ Угадал · 1-е место</div>
+                    </div>
+                    <div class="end-player-score">${score}</div>
+                </div>
+            `;
+
+            renderHistory(document.getElementById('history-list'));
+        }
+
+        function openEndHistory() {
+            endScreen.style.display = 'none';
+            resultsScreen.style.display = 'flex';
+            
+            document.getElementById('results-title').textContent = "История матча";
+            document.getElementById('results-footer-text').textContent = "Нажмите 'Следующий раунд' для реванша";
+            document.getElementById('next-round-btn').style.display = 'none';
+            
+            document.querySelector('.results-grid').style.display = 'none';
+            document.getElementById('history-panel').classList.add('active');
+        }
+
+        function toggleHistory() {
+            document.getElementById('history-panel').classList.toggle('active');
+        }
+
+        function nextRoundFromResults() {
+            document.getElementById('history-panel').classList.remove('active');
+            document.querySelector('.results-grid').style.display = 'grid';
+
+            if (isCoopMode) {
+                coopCurrentPlayerIndex++;
+                if (coopCurrentPlayerIndex >= coopPlayers.length) {
+                    coopCurrentPlayerIndex = 0;
+                    currentRound++;
+                }
+
+                if (currentRound > maxRounds) {
+                    finishCoopMatch();
+                    return;
+                }
+
+                resultsScreen.style.display = 'none';
+                gameScreen.style.display = 'flex';
+                startCoopTurn();
+                return;
+            }
+
+            currentRound++;
+            if (currentRound > maxRounds) {
+                let guessedCount = history.filter(h => h.score > 0).length;
+                let totalAttempts = history.reduce((sum, h) => sum + h.guesses.filter(g => !g.isCorrect).length + 1, 0);
+                let avgAttempts = totalAttempts / maxRounds;
+                showEndScreen(guessedCount, maxRounds, avgAttempts, totalScore, history);
+                return;
+            }
+            
+            resultsScreen.style.display = 'none';
+            gameScreen.style.display = 'flex';
+            startNewRound();
+        }
+
+        function finishCoopMatch() {
+            rebuildCoopRounds();
+            showEndScreen(0, 0, 0, 0, []);
+        }
+
+        function startMatch() {
+            // Сброс режимов
+            isDailyChallenge = false;
+            isCoopMode = false;
+            coopPlayers = [];
+            coopRounds = [];
+            coopCurrentPlayerIndex = 0;
+
+            currentGameMode = document.getElementById('setting-gamemode').value;
+            maxRounds = parseInt(document.getElementById('setting-rounds').value) || 5;
+            maxAttempts = parseInt(document.getElementById('setting-attempts').value) || 6;
+            currentRound = 1;
+            totalScore = 0;
+            history = []; 
+            attempts = 0;
+            gameOver = false;
+            roundActive = false;
+            availableHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
+            
+            // Сброс результатов
+            document.getElementById('results-tbody').innerHTML = '';
+            document.getElementById('history-list').innerHTML = '';
+            document.getElementById('history-panel').classList.remove('active');
+            document.querySelector('.results-grid').style.display = 'grid';
+
+            lobbyScreen.style.display = 'none';
+            resultsScreen.style.display = 'none';
+            endScreen.style.display = 'none';
+            gameScreen.style.display = 'flex';
+
+            const username = usernameInput.value.trim() || 'Аноним';
+            displayNickname.textContent = username;
+            
+            renderHeroSelector();
+            startNewRound();
+        }
+
+        function restartMatch() {
+            endScreen.style.display = 'none';
+            resultsScreen.style.display = 'none';
+            gameScreen.style.display = 'none';
+            
+            if (isCoopMode) {
+                // Для коопа возвращаем в экран настройки
+                isCoopMode = false;
+                coopPlayers = [];
+                coopRounds = [];
+                coopCurrentPlayerIndex = 0;
+                menuScreen.style.display = 'flex';
+                return;
+            }
+            
+            lobbyScreen.style.display = 'block';
+            isDailyChallenge = false;
+            maxRounds = 5;
+            maxAttempts = 6;
+            currentRound = 1;
+            totalScore = 0;
+            history = [];
+        }
+
+        function backToMenu() {
+            lobbyScreen.style.display = 'none';
+            gameScreen.style.display = 'none';
+            resultsScreen.style.display = 'none';
+            endScreen.style.display = 'none';
+            coopSetupScreen.style.display = 'none';
+            playerTurnOverlay.classList.remove('active');
+            menuScreen.style.display = 'flex';
+            isDailyChallenge = false;
+            isCoopMode = false;
+            if (timerInterval) clearInterval(timerInterval);
+        }
+
+        function backToLobby() {
+            gameScreen.style.display = 'none';
+            if (isCoopMode) {
+                backToMenu();
+                return;
+            }
+            lobbyScreen.style.display = 'block';
+            isDailyChallenge = false;
+            if (timerInterval) clearInterval(timerInterval);
+        }
+
+        function renderHeroSelector() {
+            heroSelector.innerHTML = ''; 
+            const shuffledHeroes = [...allHeroes].sort(() => Math.random() - 0.5);
+            let index = 0;
+
+            function addNextHero() {
+                if (index >= shuffledHeroes.length) return;
+                const hero = shuffledHeroes[index];
+                const btn = document.createElement('button');
+                btn.className = 'hero-btn';
+                btn.dataset.name = hero.name;
+                btn.dataset.id = hero.id;
+                btn.onclick = () => handleGuess(hero);
+
+                const glow = document.createElement('div'); glow.className = 'hero-glow';
+                const img = document.createElement('img'); img.src = hero.imageCard;
+                btn.appendChild(glow); btn.appendChild(img);
+                
+                heroSelector.appendChild(btn);
+                index++;
+                setTimeout(addNextHero, 10);
+            }
+            addNextHero();
+        }
+    </script>
 </body>
 </html>
